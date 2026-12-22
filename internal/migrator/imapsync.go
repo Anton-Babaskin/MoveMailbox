@@ -176,15 +176,6 @@ func securityArgs(side string, endpoint Endpoint) []string {
 	}
 }
 
-func scrub(line string, secrets ...string) string {
-	for _, secret := range secrets {
-		if secret != "" {
-			line = strings.ReplaceAll(line, secret, "••••••••")
-		}
-	}
-	return line
-}
-
 func exitMessage(code int) string {
 	switch code {
 	case 10, 101, 102:

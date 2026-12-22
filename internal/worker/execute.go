@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -67,7 +66,8 @@ func Execute(ctx context.Context, config ExecuteConfig) error {
 	leaseErrors := make(chan error, 1)
 	go keepLease(migrationContext, store, config.JobID, config.WorkerID, config.LeaseTTL, leaseErrors, cancelMigration)
 	result, migrationErr := config.Engine.Migrate(migrationContext, request, func(event migrator.Event) {
-		event.Message = scrubSecrets(event.Message, request)
+		event.Message = request.Redact(event.Message)
+		event.CurrentFolder = request.Redact(event.CurrentFolder)
 		if err := encoder.write(protocolMessage{Type: messageEvent, Event: &event}); err != nil {
 			cancelMigration()
 		}
@@ -83,7 +83,7 @@ func Execute(ctx context.Context, config ExecuteConfig) error {
 		return fmt.Errorf("write isolated worker protocol: %w", outputErr)
 	}
 	if migrationErr != nil {
-		message := scrubSecrets(migrationErr.Error(), request)
+		message := request.Redact(migrationErr.Error())
 		_ = encoder.write(protocolMessage{Type: messageError, Error: message})
 		return fmt.Errorf("migration failed")
 	}
@@ -138,17 +138,6 @@ func (encoder *protocolEncoder) err() error {
 	encoder.mu.Lock()
 	defer encoder.mu.Unlock()
 	return encoder.writeErr
-}
-
-func scrubSecrets(value string, request migrator.Request) string {
-	secrets := []string{request.Source.Password, request.Destination.Password}
-	sort.Slice(secrets, func(i, j int) bool { return len(secrets[i]) > len(secrets[j]) })
-	for _, secret := range secrets {
-		if secret != "" {
-			value = strings.ReplaceAll(value, secret, "[REDACTED]")
-		}
-	}
-	return value
 }
 
 func clearRequest(request *migrator.Request) {

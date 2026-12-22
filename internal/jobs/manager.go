@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/Anton-Babaskin/MoveMailbox/internal/migrator"
+	"github.com/Anton-Babaskin/MoveMailbox/internal/redact"
 )
 
 type Status string
@@ -639,7 +639,8 @@ func (m *Manager) run(ctx context.Context, id string) {
 		})
 	} else {
 		result, err = m.engine.Migrate(ctx, request, func(event migrator.Event) {
-			event.Message = scrubSecrets(event.Message, request)
+			event.Message = request.Redact(event.Message)
+			event.CurrentFolder = request.Redact(event.CurrentFolder)
 			m.publish(id, event)
 		})
 	}
@@ -651,7 +652,7 @@ func (m *Manager) run(ctx context.Context, id string) {
 			m.finish(id, StatusCancelled, result, "Миграция отменена")
 			return
 		}
-		m.finish(id, StatusFailed, result, scrubSecrets(err.Error(), request))
+		m.finish(id, StatusFailed, result, request.Redact(err.Error()))
 		return
 	}
 	m.finish(id, StatusCompleted, result, "")
@@ -1150,11 +1151,7 @@ func truncateUTF8(value string, limit int) string {
 	if limit < 1 || len(value) <= limit {
 		return value
 	}
-	cut := limit
-	for cut > 0 && !utf8.RuneStart(value[cut]) {
-		cut--
-	}
-	return value[:cut] + "…"
+	return redact.Truncate(value, limit) + "…"
 }
 
 func sanitizeStoredEvent(event migrator.Event) migrator.Event {
@@ -1186,17 +1183,6 @@ func cloneView(view View) View {
 func clearRequest(request *migrator.Request) {
 	request.Source.Password = ""
 	request.Destination.Password = ""
-}
-
-func scrubSecrets(value string, request migrator.Request) string {
-	secrets := []string{request.Source.Password, request.Destination.Password}
-	sort.Slice(secrets, func(i, j int) bool { return len(secrets[i]) > len(secrets[j]) })
-	for _, secret := range secrets {
-		if secret != "" {
-			value = strings.ReplaceAll(value, secret, "[REDACTED]")
-		}
-	}
-	return value
 }
 
 func terminal(status Status) bool {
