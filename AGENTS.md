@@ -8,12 +8,22 @@
 - Prioritize the utility/backend MVP, reliable migrations and security. Free
   hosted transfers are guest-first; accounts belong to paid services. Keep the
   public website's promises consistent with implemented backend behavior.
-- Ownership (owner instruction, 2026-09-12): Claude maintains the website,
-  frontend, design, content and SEO. This agent maintains the migration utility,
-  backend/API, workers, technical tests and test VM. Do not change website or
-  frontend files as part of backend tasks; document API integration changes for
-  Claude instead. Shared documentation changes must preserve the other work.
-  Do not merge Claude's website PRs, including when asked to merge technical PRs.
+- Team and roles (owner instruction, 2026-12-22; supersedes the 2026-09-12
+  Claude/Codex split). Work runs as an OpenClaw team:
+  - **Developer — Claude (OpenClaw agent `developer`)** owns all implementation:
+    migration utility, backend/API, workers, tests, website, frontend, design,
+    content and SEO. Plans changes per file, implements them and opens PRs.
+    Earlier Codex-written code is not sacrosanct: the developer may review and
+    rewrite it when that improves correctness, clarity or maintainability, in
+    scoped PRs that preserve behavior covered by tests unless a change is intended.
+  - **Reviewer — OpenAI GPT (OpenClaw agent `reviewer`)** independently reviews
+    every developer PR: runs tests/linters, hunts edge cases, typing, security and
+    algorithmic bugs, and writes a concrete, critical review. The reviewer does not
+    push to the developer's branch; findings go back to the developer.
+  - **Owner** sets tasks and is the only one who merges PRs into `main`.
+    `main` is protected: changes land only through pull requests.
+  - Older documents (`docs/HANDOFF.md` and others) describe the previous split;
+    treat those ownership notes as history, not current instructions.
 - Read `docs/HANDOFF.md`, `docs/ROADMAP.md` and relevant test/runbook documentation
   before continuing work. Reply to the owner in Russian.
 
@@ -25,7 +35,7 @@
   terminology briefly in context, without turning every update into a lecture.
 - Keep an outcome-driven sequence toward MVP. At each handoff distinguish
   implemented, tested, deployed and still pending; propose the next two concrete
-  stages and explain their purpose. Website/frontend remain Claude's scope.
+  stages and explain their purpose.
 - When a user choice is needed, explain the concrete alternatives and give a
   recommendation with the operational tradeoff (owner instruction, 2026-09-14).
 - Choose tests by risk and new evidence. Keep checks for mail integrity, secrets,
