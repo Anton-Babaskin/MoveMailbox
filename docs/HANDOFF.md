@@ -12,7 +12,7 @@
 
 ## Shared secret redaction (2026-12-22)
 
-- PR #99 is merged in main 90bda9f. Branch `fix/shared-redaction`: new
+- PR #100 is merged in main fccf05a, after #99 in 90bda9f. It adds a
   dependency-free `internal/redact`, used through `Request.Redact` and
   `Endpoint.Redact` instead of separate copies in api, jobs, worker and migrator.
 - Reproduced first with synthetic passwords: the imapsync adapter left the tail of
@@ -55,7 +55,7 @@
 
 ## Go 1.27.5 toolchain (2026-12-22)
 
-- Owner approved the audit plan (draft PR #97, `docs/codebase-audit`): ten small
+- Owner approved the [audit plan](AUDIT-2026-12.md) (PR #97): ten small
   PRs, starting with this one. Branch `build/go-1.27.5`; no Go source changes.
 - CI on PR #97 failed at govulncheck: five reachable standard-library advisories
   in pinned Go 1.27.3. Module toolchain, CI, release and Docker builder now use
