@@ -23,8 +23,9 @@ repository and rotate it after suspected exposure; rotation invalidates guest
 sessions. The application does not trust `X-Forwarded-For`, so the reverse proxy
 must enforce client-IP limits itself.
 
-Public mode rejects private, loopback, link-local and reserved IP targets and
-limits connections to IMAP ports 143/993. Public literal IPs are supported. DNS
+Public mode rejects private, loopback, link-local and reserved IP targets,
+including IPv6 transition ranges that can embed an internal IPv4 address (NAT64,
+6to4, Teredo), and limits connections to IMAP ports 143/993. Public literal IPs are supported. DNS
 can change after validation, so production workers must also run behind an
 egress policy that blocks internal networks and cloud metadata services.
 
