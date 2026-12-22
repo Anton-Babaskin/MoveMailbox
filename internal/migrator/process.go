@@ -11,9 +11,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Anton-Babaskin/MoveMailbox/internal/redact"
 )
 
-const processWaitDelay = 3 * time.Second
+const (
+	processWaitDelay = 3 * time.Second
+	imapsyncLogMask  = "••••••••"
+)
 
 type scanRecord struct {
 	line string
@@ -66,7 +71,7 @@ func runImapsyncProcess(ctx context.Context, cmd *exec.Cmd, request Request, emi
 			continue
 		}
 
-		line := scrub(record.line, request.Source.Password, request.Destination.Password)
+		line := redact.Secrets(record.line, imapsyncLogMask, request.Source.Password, request.Destination.Password)
 		if strings.TrimSpace(line) == "" {
 			continue
 		}

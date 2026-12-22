@@ -17,7 +17,7 @@ This is a preview with real mailbox access: correctness matters more than featur
 
 ## Development
 
-The module requires Go 1.25+ and pins Go 1.27.0. Full backup harness testing uses
+The module requires Go 1.26+ and pins Go 1.27.5. Full backup harness testing uses
 Python 3.11+ and age 1.3.2 on Linux/WSL. Docker is required for container drills.
 
 ```sh

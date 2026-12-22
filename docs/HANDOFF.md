@@ -1,4 +1,53 @@
-# Engineering handoff — 2026-11-06
+# Engineering handoff — 2026-12-22
+
+## Shared secret redaction (2026-12-22)
+
+- PR #99 is merged in main 90bda9f. Branch `fix/shared-redaction`: new
+  dependency-free `internal/redact`, used through `Request.Redact` and
+  `Endpoint.Redact` instead of separate copies in api, jobs, worker and migrator.
+- Reproduced first with synthetic passwords: the imapsync adapter left the tail of
+  a password that contained the other one. No real leak was observed. Existing
+  masks are unchanged; `currentFolder` is now redacted in local modes as well.
+- Review found that a password overlapping itself still left a tail; matching is
+  now a single linear pass over all overlaps, without storing every occurrence.
+- Tests cover both password orders, partial and self overlap, an exhaustive
+  comparison on short texts, the actual child-process output path, HTTP details,
+  SSE, job view, SQLite files (open WAL and after shutdown) and UTF-8 limits.
+- Not covered: a password transformed by the server or imapsync (for example
+  base64 or IMAP quoting) does not match literally. Clearing helpers are unchanged.
+- Next two steps: (1) safe responses for unknown manager errors; (2) job admission
+  without waiting for the worker under the global lock. Nothing was deployed.
+
+## Public target policy (2026-12-22)
+
+- Go 1.27.5 PR #98 is merged in main 18192d4. Branch `fix/ssrf-embedded-ipv4` is
+  the next audit step: only `internal/api/target_policy.go` changes behavior.
+- New tests failed on the old policy first. They also exposed a gap the audit
+  missed: an IPv6 zone suffix skipped the existing reserved list. IPv6 targets
+  must now be zone-free and inside 2000::/3, minus special-purpose ranges.
+- Tests use literals and a fake resolver, with no external network. They prove the
+  policy decision, not actual reachability of those addresses from any host.
+- Unchanged limits: DNS can change after validation, so the worker egress firewall
+  stays mandatory. Environments depending on DNS64/NAT64 are
+  not supported in public mode; the decision uses returned addresses only.
+- Next two steps: (1) shared secret redaction with overlapping-password tests;
+  (2) safe responses for unknown manager errors. Nothing was deployed.
+
+## Go 1.27.5 toolchain (2026-12-22)
+
+- Owner approved the audit plan (draft PR #97, `docs/codebase-audit`): ten small
+  PRs, starting with this one. Branch `build/go-1.27.5`; no Go source changes.
+- CI on PR #97 failed at govulncheck: five reachable standard-library advisories
+  in pinned Go 1.27.3. Module toolchain, CI, release and Docker builder now use
+  1.27.5; the gate itself is unchanged. The new image index digest was checked
+  against its content, and its linux/amd64 config reports Go 1.27.5.
+- Docker is not installed on the development machine: image build and container
+  drills are verified only by CI. See the PR for exact-SHA results.
+- New VPS is not configured yet; the owner plans it in the coming days. Nothing
+  was deployed, and the runtime image recorded below is still the older build.
+- Next two steps: (1) SSRF ranges with embedded IPv4 addresses; (2) shared secret
+  redaction with overlapping-password tests. Client-IP limits behind nginx will
+  use a trusted proxy (owner delegated the choice); nginx changes wait for the VPS.
 
 ## Hetzner exit and ordinary-VPS recovery (2026-11-06)
 

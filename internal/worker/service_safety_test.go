@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Anton-Babaskin/MoveMailbox/internal/migrator"
 )
@@ -259,5 +260,28 @@ func TestQueueCapacityExpiryAndCrashRecoveryPolicies(t *testing.T) {
 		if err := service.jobs.complete(ctx, test.id, remoteStatusCancelled, migrator.Result{}, "", time.Now()); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestServiceTruncationKeepsUTF8AndRedactsFirst(t *testing.T) {
+	request := migrator.Request{Source: migrator.Endpoint{Password: "secret-at-limit"}}
+	// One ASCII byte shifts every two-byte letter off the even limits.
+	cyrillic := "x" + strings.Repeat("я", 4096)
+	event := sanitizeServiceEvent(migrator.Event{Type: cyrillic, Phase: cyrillic, Message: cyrillic, CurrentFolder: cyrillic}, request)
+	for name, field := range map[string]struct {
+		value string
+		limit int
+	}{
+		"message": {event.Message, 4096}, "folder": {event.CurrentFolder, 1024},
+		"type": {event.Type, 64}, "phase": {event.Phase, 64}, "error": {truncateServiceError(cyrillic), 4096},
+	} {
+		if !utf8.ValidString(field.value) || len(field.value) > field.limit || len(field.value) < field.limit-3 {
+			t.Errorf("%s: length %d, valid UTF-8 %v, limit %d", name, len(field.value), utf8.ValidString(field.value), field.limit)
+		}
+	}
+	// The password straddles the limit: truncating first would leave its prefix.
+	straddling := sanitizeServiceEvent(migrator.Event{Message: strings.Repeat("a", 4090) + "secret-at-limit"}, request)
+	if strings.Contains(straddling.Message, "secret") {
+		t.Fatalf("password prefix survived truncation: %q", straddling.Message[4080:])
 	}
 }
