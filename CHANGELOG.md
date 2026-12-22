@@ -5,6 +5,9 @@ Preview tags are immutable and are not silently promoted to stable.
 
 ## Unreleased
 
+- Build toolchain updated to Go 1.27.5: fixes five reachable standard-library
+  advisories reported by govulncheck for 1.27.3. No application code changes.
+
 ## v0.5.0-rc.2 — 2026-10-23
 
 - October launch audit: security-patched Go 1.27.3 and refreshed dependencies;

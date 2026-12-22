@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GO_VERSION: "1.27.3"
+  GO_VERSION: "1.27.5"
   GOTOOLCHAIN: local
   GOVULNCHECK_VERSION: "v1.7.0"
   RELEASE_TAG: ${{ inputs.candidate_tag || github.ref_name }}
