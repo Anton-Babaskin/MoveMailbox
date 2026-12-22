@@ -66,7 +66,7 @@ a disposable destination; generic permission to test is not permission to erase.
 | `internal/migrator/` | IMAP preflight and imapsync adapter |
 | `internal/worker/` | Independent and embedded worker runtimes |
 | `internal/web/out/` | Generated interface export embedded by Go; not committed |
-| `web/` | Website/interface source, maintained by Claude |
+| `web/` | Website/interface source |
 | `scripts/` | Launchers, drills and release helpers |
 | `docs/` | Architecture, operator guides and evidence |
 
