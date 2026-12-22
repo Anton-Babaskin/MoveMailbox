@@ -129,7 +129,10 @@ type Manager struct {
 
 	engine migrator.Engine
 	jobs   map[string]*record
-	queue  chan struct{}
+	// reserved maps the ID of a job still being handed to the worker to its
+	// owner. It counts against both quotas but is not visible to clients.
+	reserved map[string]string
+	queue    chan struct{}
 
 	maxJobs           int
 	completedTTL      time.Duration
@@ -209,6 +212,7 @@ func newManager(engine migrator.Engine, worker MigrationWorker, config Config, s
 	manager := &Manager{
 		engine:            engine,
 		jobs:              make(map[string]*record),
+		reserved:          make(map[string]string),
 		queue:             make(chan struct{}, config.MaxConcurrent),
 		maxJobs:           config.MaxJobs,
 		completedTTL:      config.CompletedTTL,
@@ -287,7 +291,7 @@ func (m *Manager) start(ownerID string, request migrator.Request) (View, error) 
 		return View{}, ErrManagerShuttingDown
 	}
 	m.evictLocked(m.now(), true)
-	if len(m.jobs) >= m.maxJobs {
+	if len(m.jobs)+len(m.reserved) >= m.maxJobs {
 		if m.storeErr != nil {
 			storeErr := m.storeErr
 			m.mu.Unlock()
@@ -303,27 +307,38 @@ func (m *Manager) start(ownerID string, request migrator.Request) (View, error) 
 				active++
 			}
 		}
+		for _, reservedOwner := range m.reserved {
+			if reservedOwner == ownerID {
+				active++
+			}
+		}
 		if active >= m.maxActivePerOwner {
 			m.mu.Unlock()
 			return View{}, ErrOwnerJobLimitReached
 		}
 	}
 
-	ctx, cancel := context.WithCancel(m.ctx)
 	now := m.now()
 	jobID := m.uniqueIDLocked()
+	// Shutdown waits for this admission, then for the run goroutine it becomes.
+	m.wg.Add(1)
 	if m.worker != nil {
-		prepareContext, prepareCancel := context.WithTimeout(context.Background(), storeOperationTimeout)
-		err := m.worker.Prepare(prepareContext, jobID, request)
-		prepareCancel()
-		if err != nil {
-			cancel()
-			clearRequest(&request)
-			m.mu.Unlock()
-			return View{}, fmt.Errorf("%w: %v", ErrPersistenceUnavailable, err)
-		}
+		m.reserved[jobID] = ownerID
+		m.mu.Unlock()
+		err := m.prepare(jobID, request)
 		clearRequest(&request)
+		m.mu.Lock()
+		delete(m.reserved, jobID)
+		if m.shuttingDown {
+			err = ErrManagerShuttingDown
+		}
+		if err != nil {
+			m.mu.Unlock()
+			m.abandonAdmission(jobID)
+			return View{}, err
+		}
 	}
+	ctx, cancel := context.WithCancel(m.ctx)
 	view := View{
 		ID:          jobID,
 		Status:      StatusQueued,
@@ -342,22 +357,42 @@ func (m *Manager) start(ownerID string, request migrator.Request) (View, error) 
 		subscribers: make(map[*subscriber]struct{}),
 	}
 	m.jobs[view.ID] = record
+	// The owner and snapshot must be durable before run activates the job.
 	if err := m.persistLocked(record, true); err != nil {
 		delete(m.jobs, view.ID)
-		cancel()
-		if m.worker != nil {
-			cleanupContext, cleanupCancel := context.WithTimeout(context.Background(), storeOperationTimeout)
-			_ = m.worker.Delete(cleanupContext, view.ID)
-			cleanupCancel()
-		}
 		m.mu.Unlock()
+		cancel()
+		m.abandonAdmission(view.ID)
 		return View{}, err
 	}
-	m.wg.Add(1)
 	m.mu.Unlock()
 
 	go m.run(ctx, view.ID)
 	return view, nil
+}
+
+// prepare hands the credentials to the worker. It must be called without m.mu:
+// the worker can be remote and slow, and every other request needs that lock.
+func (m *Manager) prepare(jobID string, request migrator.Request) error {
+	ctx, cancel := context.WithTimeout(m.ctx, storeOperationTimeout)
+	defer cancel()
+	if err := m.worker.Prepare(ctx, jobID, request); err != nil {
+		return fmt.Errorf("%w: %v", ErrPersistenceUnavailable, err)
+	}
+	return nil
+}
+
+// abandonAdmission ends an admission that did not become a job. A failed Prepare
+// may still have reached the worker, so staged credentials are always removed.
+// If the worker cannot be reached, they stay inactive and expire there.
+func (m *Manager) abandonAdmission(jobID string) {
+	defer m.wg.Done()
+	if m.worker == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), storeOperationTimeout)
+	defer cancel()
+	_ = m.worker.Delete(ctx, jobID)
 }
 
 func (m *Manager) Get(id string) (View, bool) {
@@ -1110,7 +1145,7 @@ func (m *Manager) evictLocked(now time.Time, makeRoom bool) {
 	}
 	sort.Slice(candidates, func(i, j int) bool { return candidates[i].finished.Before(candidates[j].finished) })
 	for _, candidate := range candidates {
-		if candidate.expired || (makeRoom && len(m.jobs) >= m.maxJobs) {
+		if candidate.expired || (makeRoom && len(m.jobs)+len(m.reserved) >= m.maxJobs) {
 			m.removeRecordLocked(candidate.id)
 		}
 	}
@@ -1165,7 +1200,9 @@ func sanitizeStoredEvent(event migrator.Event) migrator.Event {
 func (m *Manager) uniqueIDLocked() string {
 	for {
 		id := newID()
-		if _, exists := m.jobs[id]; !exists {
+		_, exists := m.jobs[id]
+		_, reserved := m.reserved[id]
+		if !exists && !reserved {
 			return id
 		}
 	}

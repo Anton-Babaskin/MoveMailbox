@@ -49,6 +49,23 @@
   redaction with overlapping-password tests. Client-IP limits behind nginx will
   use a trusted proxy (owner delegated the choice); nginx changes wait for the VPS.
 
+## Job admission outside the manager lock (2026-12-22)
+
+- Audit step 2a, finding C1. `Manager.start` reserves the job ID, total slot and
+  owner slot, releases the lock while the worker stages credentials, then rechecks
+  shutdown and saves the snapshot before activation. The order is unchanged.
+- Reservations are invisible to clients. Shutdown cancels and waits for them, and
+  the worker is closed only after cleanup. A failed or lost `Prepare` and a failed
+  save release the slot and delete the staged credentials.
+- Barrier-based tests failed or timed out on the old code. A test with the real
+  worker service drops the staging response: no envelope and no migration remain.
+- Still under the lock: SQLite writes, and worker/store deletion during eviction.
+  A hanging worker can therefore still delay requests there; that is step 2b.
+- If the worker is unreachable during cleanup, the staged job stays inactive and its
+  encrypted credentials remain until they expire.
+- Next two steps: (1) eviction outside the lock, step 2b; (2) one owner-scoped code
+  path instead of method pairs, step 5. Nothing was deployed.
+
 ## Hetzner exit and ordinary-VPS recovery (2026-11-06)
 
 - Owner authorized copying MoveMailbox before deleting the old Hetzner host;
