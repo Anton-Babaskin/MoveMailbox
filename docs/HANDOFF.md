@@ -1,5 +1,15 @@
 # Engineering handoff — 2026-12-22
 
+## Self-hosted website fonts (2026-12-22)
+
+- CI builds failed repeatedly in `next/font/google`: Google sometimes returns font
+  links without a file extension, which the Next loader cannot parse. The same
+  14 WOFF2 files now live in `web/fonts/` and load through `next/font/local`.
+- Files were compared byte for byte with a previous build. A build with outbound
+  web access blocked passed, and 12 Chrome screenshots of six pages matched exactly.
+- Only the temporary fallback metrics, visible before a font loads, differ slightly.
+- To update a font, replace its subset files and ranges in `web/lib/fonts.ts`.
+
 ## Shared secret redaction (2026-12-22)
 
 - PR #99 is merged in main 90bda9f. Branch `fix/shared-redaction`: new

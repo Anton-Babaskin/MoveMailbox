@@ -5,6 +5,8 @@ Preview tags are immutable and are not silently promoted to stable.
 
 ## Unreleased
 
+- Website fonts are stored in the repository, so website and Docker builds no
+  longer download them from Google. The font files themselves are unchanged.
 - Password redaction joins overlapping matches, including a password that overlaps
   itself, so no fragment stays in migration logs next to a mask. Worker messages
   are no longer cut in the middle of a UTF-8 character.
