@@ -1,5 +1,23 @@
 # Engineering handoff — 2026-12-22
 
+## Shared secret redaction (2026-12-22)
+
+- PR #99 is merged in main 90bda9f. Branch `fix/shared-redaction`: new
+  dependency-free `internal/redact`, used through `Request.Redact` and
+  `Endpoint.Redact` instead of separate copies in api, jobs, worker and migrator.
+- Reproduced first with synthetic passwords: the imapsync adapter left the tail of
+  a password that contained the other one. No real leak was observed. Existing
+  masks are unchanged; `currentFolder` is now redacted in local modes as well.
+- Review found that a password overlapping itself still left a tail; matching is
+  now a single linear pass over all overlaps, without storing every occurrence.
+- Tests cover both password orders, partial and self overlap, an exhaustive
+  comparison on short texts, the actual child-process output path, HTTP details,
+  SSE, job view, SQLite files (open WAL and after shutdown) and UTF-8 limits.
+- Not covered: a password transformed by the server or imapsync (for example
+  base64 or IMAP quoting) does not match literally. Clearing helpers are unchanged.
+- Next two steps: (1) safe responses for unknown manager errors; (2) job admission
+  without waiting for the worker under the global lock. Nothing was deployed.
+
 ## Public target policy (2026-12-22)
 
 - Go 1.27.5 PR #98 is merged in main 18192d4. Branch `fix/ssrf-embedded-ipv4` is
@@ -10,7 +28,8 @@
 - Tests use literals and a fake resolver, with no external network. They prove the
   policy decision, not actual reachability of those addresses from any host.
 - Unchanged limits: DNS can change after validation, so the worker egress firewall
-  stays mandatory. Hosts depending on DNS64/NAT64 are rejected in public mode.
+  stays mandatory. Environments depending on DNS64/NAT64 are
+  not supported in public mode; the decision uses returned addresses only.
 - Next two steps: (1) shared secret redaction with overlapping-password tests;
   (2) safe responses for unknown manager errors. Nothing was deployed.
 

@@ -19,6 +19,7 @@ import (
 
 	"github.com/Anton-Babaskin/MoveMailbox/internal/credentials"
 	"github.com/Anton-Babaskin/MoveMailbox/internal/migrator"
+	"github.com/Anton-Babaskin/MoveMailbox/internal/redact"
 )
 
 const (
@@ -365,14 +366,14 @@ func (service *Service) runJob(jobID string) {
 	}
 	if migrationErr != nil {
 		if errors.Is(migrationErr, migrator.ErrMailboxPolicy) {
-			service.finishFailure(jobID, scrubSecrets(migrationErr.Error(), request))
+			service.finishFailure(jobID, request.Redact(migrationErr.Error()))
 			return
 		}
 		if request.Options.StrictMirror {
-			service.finishFailure(jobID, "strict mirror stopped; review destination before a new confirmed run: "+scrubSecrets(migrationErr.Error(), request))
+			service.finishFailure(jobID, "strict mirror stopped; review destination before a new confirmed run: "+request.Redact(migrationErr.Error()))
 			return
 		}
-		service.retryOrFail(jobID, errors.New(scrubSecrets(migrationErr.Error(), request)), false)
+		service.retryOrFail(jobID, errors.New(request.Redact(migrationErr.Error())), false)
 		return
 	}
 	finishContext, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -624,7 +625,7 @@ func (service *Service) operationEndpoint(response http.ResponseWriter, request 
 			_ = encoder.write(protocolMessage{Type: messageEvent, Event: &event})
 		})
 		if err != nil {
-			_ = encoder.write(protocolMessage{Type: messageError, Error: scrubEndpointSecret(err.Error(), payload.Endpoint)})
+			_ = encoder.write(protocolMessage{Type: messageError, Error: payload.Endpoint.Redact(err.Error())})
 			return
 		}
 		_ = encoder.write(protocolMessage{Type: messageResult, Result: &migrator.Result{}})
@@ -636,7 +637,7 @@ func (service *Service) operationEndpoint(response http.ResponseWriter, request 
 		}
 		folders, err := lister.ListFolders(ctx, payload.Endpoint)
 		if err != nil {
-			_ = encoder.write(protocolMessage{Type: messageError, Error: scrubEndpointSecret(err.Error(), payload.Endpoint)})
+			_ = encoder.write(protocolMessage{Type: messageError, Error: payload.Endpoint.Redact(err.Error())})
 			return
 		}
 		if len(folders) > 5000 {
@@ -644,8 +645,8 @@ func (service *Service) operationEndpoint(response http.ResponseWriter, request 
 			return
 		}
 		for index := range folders {
-			folders[index].Name = scrubEndpointSecret(folders[index].Name, payload.Endpoint)
-			folders[index].Delimiter = scrubEndpointSecret(folders[index].Delimiter, payload.Endpoint)
+			folders[index].Name = payload.Endpoint.Redact(folders[index].Name)
+			folders[index].Delimiter = payload.Endpoint.Redact(folders[index].Delimiter)
 			if len(folders[index].Name) > 1024 || len(folders[index].Delimiter) > 16 {
 				_ = encoder.write(protocolMessage{Type: messageError, Error: "invalid folder metadata"})
 				return
@@ -748,10 +749,7 @@ func truncateServiceError(value string) string {
 	if value == "" {
 		return "migration failed"
 	}
-	if len(value) > 4096 {
-		return value[:4096]
-	}
-	return value
+	return redact.Truncate(value, 4096)
 }
 
 func maxInt(left, right int) int {
@@ -763,11 +761,7 @@ func maxInt(left, right int) int {
 
 func sanitizeServiceEvent(event migrator.Event, request migrator.Request) migrator.Event {
 	bound := func(value string, limit int) string {
-		value = scrubSecrets(value, request)
-		if len(value) > limit {
-			value = value[:limit]
-		}
-		return value
+		return redact.Truncate(request.Redact(value), limit)
 	}
 	event.Message = bound(event.Message, 4096)
 	event.CurrentFolder = bound(event.CurrentFolder, 1024)

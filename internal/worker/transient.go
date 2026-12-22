@@ -70,7 +70,8 @@ func ExecuteTransient(ctx context.Context, config TransientConfig) error {
 		operationContext, cancelOperation := context.WithCancel(ctx)
 		defer cancelOperation()
 		err := config.Engine.TestConnection(operationContext, payload.Endpoint, func(event migrator.Event) {
-			event.Message = scrubEndpointSecret(event.Message, payload.Endpoint)
+			event.Message = payload.Endpoint.Redact(event.Message)
+			event.CurrentFolder = payload.Endpoint.Redact(event.CurrentFolder)
 			if writeErr := encoder.write(protocolMessage{Type: messageEvent, Event: &event}); writeErr != nil {
 				cancelOperation()
 			}
@@ -79,7 +80,7 @@ func ExecuteTransient(ctx context.Context, config TransientConfig) error {
 			return fmt.Errorf("write isolated worker protocol: %w", outputErr)
 		}
 		if err != nil {
-			message := scrubEndpointSecret(err.Error(), payload.Endpoint)
+			message := payload.Endpoint.Redact(err.Error())
 			_ = encoder.write(protocolMessage{Type: messageError, Error: message})
 			return errors.New("connection test failed")
 		}
@@ -91,7 +92,7 @@ func ExecuteTransient(ctx context.Context, config TransientConfig) error {
 		}
 		folders, err := lister.ListFolders(ctx, payload.Endpoint)
 		if err != nil {
-			message := scrubEndpointSecret(err.Error(), payload.Endpoint)
+			message := payload.Endpoint.Redact(err.Error())
 			_ = encoder.write(protocolMessage{Type: messageError, Error: message})
 			return errors.New("folder listing failed")
 		}
@@ -99,11 +100,4 @@ func ExecuteTransient(ctx context.Context, config TransientConfig) error {
 	default:
 		return errors.New("unsupported transient worker operation")
 	}
-}
-
-func scrubEndpointSecret(value string, endpoint migrator.Endpoint) string {
-	if endpoint.Password == "" {
-		return value
-	}
-	return scrubSecrets(value, migrator.Request{Source: endpoint})
 }

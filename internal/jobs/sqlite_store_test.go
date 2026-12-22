@@ -236,3 +236,82 @@ func shutdownManager(t *testing.T, manager *Manager) {
 		t.Fatalf("Shutdown() error = %v", err)
 	}
 }
+
+type leakingEngine struct{ controlledEngine }
+
+func (*leakingEngine) Migrate(_ context.Context, request migrator.Request, emit func(migrator.Event)) (migrator.Result, error) {
+	leak := "source " + request.Source.Password + " destination " + request.Destination.Password
+	emit(migrator.Event{Type: "leak", Message: leak, CurrentFolder: leak})
+	return migrator.Result{}, errors.New(leak)
+}
+
+func TestOverlappingPasswordsNeverReachViewStreamOrSQLite(t *testing.T) {
+	const want = "source [REDACTED] destination [REDACTED]"
+	for _, pair := range [][2]string{{"overlap-abc", "overlap-abcTAIL"}, {"overlap-abcTAIL", "overlap-abc"}} {
+		check := func(channel, text string) {
+			t.Helper()
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: redacted text is missing, so the check proves nothing", channel)
+			}
+			for _, fragment := range []string{"overlap", "TAIL"} {
+				if strings.Contains(text, fragment) {
+					t.Errorf("%s: source %q, destination %q: fragment %q leaked", channel, pair[0], pair[1], fragment)
+				}
+			}
+		}
+		path := filepath.Join(t.TempDir(), "history.db")
+		readFiles := func() string {
+			files, err := filepath.Glob(path + "*")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var content strings.Builder
+			for _, file := range files {
+				data, err := os.ReadFile(file)
+				if err != nil {
+					t.Fatal(err)
+				}
+				content.Write(data)
+			}
+			return content.String()
+		}
+		store, err := OpenSQLiteStore(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		manager, err := NewManagerWithStore(&leakingEngine{controlledEngine{available: true}}, Config{MaxConcurrent: 1}, store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := validRequest()
+		request.Source.Password, request.Destination.Password = pair[0], pair[1]
+		view, err := manager.Start(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		failed := waitForStatus(t, manager, view.ID, StatusFailed)
+		check("view error", failed.Error)
+		check("view folder", failed.CurrentFolder)
+
+		events, unsubscribe, ok := manager.SubscribeFrom(view.ID, 0)
+		if !ok {
+			t.Fatal("subscription rejected")
+		}
+		leaks := 0
+		for event := range events {
+			if event.Event.Type == "leak" {
+				leaks++
+				check("stream message", event.Event.Message)
+				check("stream folder", event.Event.CurrentFolder)
+			}
+		}
+		unsubscribe()
+		if leaks != 1 {
+			t.Fatalf("stream delivered %d engine events, want 1", leaks)
+		}
+		// Read once with the live WAL and once after it has been checkpointed.
+		check("SQLite files while open", readFiles())
+		shutdownManager(t, manager)
+		check("SQLite files after shutdown", readFiles())
+	}
+}

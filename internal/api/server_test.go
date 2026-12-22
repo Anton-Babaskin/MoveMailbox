@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -539,4 +540,79 @@ func createGuestSession(t *testing.T, handler http.Handler) (*http.Cookie, strin
 		t.Fatalf("unexpected session payload: %+v", payload)
 	}
 	return cookie, payload.CSRFToken
+}
+
+type leakingEngine struct{ instantEngine }
+
+func (leakingEngine) TestConnection(_ context.Context, endpoint migrator.Endpoint, emit func(migrator.Event)) error {
+	emit(migrator.Event{Type: "log", Message: "<ababa> " + endpoint.Password})
+	return nil
+}
+
+func (leakingEngine) Migrate(_ context.Context, request migrator.Request, emit func(migrator.Event)) (migrator.Result, error) {
+	text := "<ababa> " + request.Source.Password + " " + request.Destination.Password
+	emit(migrator.Event{Type: "log", Message: text, CurrentFolder: text})
+	return migrator.Result{}, nil
+}
+
+func TestHTTPResponsesAndSSERedactOverlappingPasswords(t *testing.T) {
+	manager := jobs.NewManager(leakingEngine{}, 1)
+	t.Cleanup(func() { _ = manager.Shutdown(context.Background()) })
+	handler := New(leakingEngine{}, manager, Config{AllowedHosts: []string{"example.com"}})
+	request := validMigrationRequest()
+	request.Source.Password, request.Destination.Password = "aba", "ababaX"
+	post := func(path string, body any) *httptest.ResponseRecorder {
+		t.Helper()
+		payload, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(payload))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+
+	response := post("/api/connections/test", request.Source)
+	var connection struct {
+		Details []string `json:"details"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &connection); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != http.StatusOK || len(connection.Details) != 1 || connection.Details[0] != "<[REDACTED]> [REDACTED]" {
+		t.Fatalf("status = %d, details = %q", response.Code, connection.Details)
+	}
+
+	var job jobs.View
+	response = post("/api/jobs", request)
+	if err := json.Unmarshal(response.Body.Bytes(), &job); err != nil || response.Code != http.StatusAccepted {
+		t.Fatalf("start: status = %d, error = %v", response.Code, err)
+	}
+	waitForAPIJobStatus(t, manager, job.ID, jobs.StatusCompleted)
+	r := httptest.NewRequest(http.MethodGet, "/api/jobs/"+job.ID+"/events", nil)
+	r.Header.Set("Last-Event-ID", "0") // replay individual events, not only the snapshot
+	stream := httptest.NewRecorder()
+	handler.ServeHTTP(stream, r)
+	found := false
+	for _, line := range strings.Split(stream.Body.String(), "\n") {
+		data, ok := strings.CutPrefix(line, "data: ")
+		if !ok {
+			continue
+		}
+		var event migrator.Event
+		if err := json.Unmarshal([]byte(data), &event); err != nil {
+			t.Fatal(err)
+		}
+		if event.Type == "log" {
+			found = true
+			if want := "<[REDACTED]> [REDACTED] [REDACTED]"; event.Message != want || event.CurrentFolder != want {
+				t.Errorf("SSE event = %q, folder = %q, want %q", event.Message, event.CurrentFolder, want)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("engine event is missing from SSE: %s", stream.Body.String())
+	}
 }

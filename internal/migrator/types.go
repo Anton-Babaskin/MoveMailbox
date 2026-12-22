@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/Anton-Babaskin/MoveMailbox/internal/redact"
 )
 
 type SecurityMode string
@@ -62,6 +64,11 @@ func (e Endpoint) Validate() error {
 	return nil
 }
 
+// Redact removes the endpoint password from text meant for users or logs.
+func (e Endpoint) Redact(value string) string {
+	return redact.Secrets(value, redact.Mask, e.Password)
+}
+
 type Options struct {
 	SyncFlags             bool     `json:"syncFlags"`
 	PreserveDates         bool     `json:"preserveDates"`
@@ -80,6 +87,11 @@ type Request struct {
 	Source      Endpoint `json:"source"`
 	Destination Endpoint `json:"destination"`
 	Options     Options  `json:"options"`
+}
+
+// Redact removes both mailbox passwords from text meant for users or logs.
+func (r Request) Redact(value string) string {
+	return redact.Secrets(value, redact.Mask, r.Source.Password, r.Destination.Password)
 }
 
 func (r Request) Validate() error {
