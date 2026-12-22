@@ -16,6 +16,8 @@ Preview tags are immutable and are not silently promoted to stable.
   are not supported in public mode.
 - Build toolchain updated to Go 1.27.5: fixes five reachable standard-library
   advisories reported by govulncheck for 1.27.3. No application code changes.
+- Unexpected job manager errors return HTTP 500 `internal.error` with a fixed text
+  instead of 400 with internal details. Known error codes are unchanged.
 
 ## v0.5.0-rc.2 — 2026-10-23
 
