@@ -1,5 +1,21 @@
 # Engineering handoff — 2026-11-06
 
+## Go 1.27.5 toolchain (2026-12-22)
+
+- Owner approved the audit plan (draft PR #97, `docs/codebase-audit`): ten small
+  PRs, starting with this one. Branch `build/go-1.27.5`; no Go source changes.
+- CI on PR #97 failed at govulncheck: five reachable standard-library advisories
+  in pinned Go 1.27.3. Module toolchain, CI, release and Docker builder now use
+  1.27.5; the gate itself is unchanged. The new image index digest was checked
+  against its content, and its linux/amd64 config reports Go 1.27.5.
+- Docker is not installed on the development machine: image build and container
+  drills are verified only by CI. See the PR for exact-SHA results.
+- New VPS is not configured yet; the owner plans it in the coming days. Nothing
+  was deployed, and the runtime image recorded below is still the older build.
+- Next two steps: (1) SSRF ranges with embedded IPv4 addresses; (2) shared secret
+  redaction with overlapping-password tests. Client-IP limits behind nginx will
+  use a trusted proxy (owner delegated the choice); nginx changes wait for the VPS.
+
 ## Hetzner exit and ordinary-VPS recovery (2026-11-06)
 
 - Owner authorized copying MoveMailbox before deleting the old Hetzner host;
