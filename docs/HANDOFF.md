@@ -1,4 +1,18 @@
-# Engineering handoff — 2026-11-06
+# Engineering handoff — 2026-12-22
+
+## Public target policy (2026-12-22)
+
+- Go 1.27.5 PR #98 is merged in main 18192d4. Branch `fix/ssrf-embedded-ipv4` is
+  the next audit step: only `internal/api/target_policy.go` changes behavior.
+- New tests failed on the old policy first. They also exposed a gap the audit
+  missed: an IPv6 zone suffix skipped the existing reserved list. IPv6 targets
+  must now be zone-free and inside 2000::/3, minus special-purpose ranges.
+- Tests use literals and a fake resolver, with no external network. They prove the
+  policy decision, not actual reachability of those addresses from any host.
+- Unchanged limits: DNS can change after validation, so the worker egress firewall
+  stays mandatory. Hosts depending on DNS64/NAT64 are rejected in public mode.
+- Next two steps: (1) shared secret redaction with overlapping-password tests;
+  (2) safe responses for unknown manager errors. Nothing was deployed.
 
 ## Go 1.27.5 toolchain (2026-12-22)
 

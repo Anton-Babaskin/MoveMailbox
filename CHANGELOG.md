@@ -5,6 +5,10 @@ Preview tags are immutable and are not silently promoted to stable.
 
 ## Unreleased
 
+- Public target policy rejects IPv6 forms that can embed an internal IPv4
+  address (NAT64, 6to4, Teredo, IPv4-compatible), zoned addresses, `0.0.0.0/8`
+  and other special-purpose ranges. IPv6-only hosts relying on DNS64/NAT64 are
+  not supported in public mode.
 - Build toolchain updated to Go 1.27.5: fixes five reachable standard-library
   advisories reported by govulncheck for 1.27.3. No application code changes.
 
