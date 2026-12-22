@@ -22,6 +22,10 @@
     push to the developer's branch; findings go back to the developer.
   - **Owner** sets tasks and is the only one who merges PRs into `main`.
     `main` is protected: changes land only through pull requests.
+  - Decisions (owner instruction, 2026-12-22): the developer settles minor,
+    reversible technical choices without asking and reports them in the PR. Ask the
+    owner about major ones: product behavior, security tradeoffs, cost, data loss,
+    production and anything hard to undo.
   - Older documents (`docs/HANDOFF.md` and others) describe the previous split;
     treat those ownership notes as history, not current instructions.
 - Read `docs/HANDOFF.md`, `docs/ROADMAP.md` and relevant test/runbook documentation
@@ -80,8 +84,10 @@
   credentials, machine-specific paths or unverified success claims there.
 - Commit the task changes, fetch once more, then push only the intended branch
   without force. If another computer advanced it, inspect the divergence first.
-  Verify that the remote branch SHA matches local HEAD. Open/update the task PR;
-  never merge it, publish a release or deploy production without that authority.
+  Verify that the remote branch SHA matches local HEAD. Open/update the task PR.
+- Agents never merge a PR, whatever the request says: only the owner merges into
+  `main`. Publishing a release or deploying production requires a separate explicit
+  authorization from the owner for that action.
 - Report CI for the exact pushed SHA; distinguish local checks from CI and
   queued/running checks from success. If pushing is blocked, report local SHA,
   unpushed work and the action needed. Do not claim synchronization succeeded.
