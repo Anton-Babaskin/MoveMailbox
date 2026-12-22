@@ -141,11 +141,11 @@ func (s *Server) testConnection(w http.ResponseWriter, r *http.Request) {
 	logs := make([]string, 0, 4)
 	err := s.engine.TestConnection(ctx, endpoint, func(event migrator.Event) {
 		if event.Message != "" && len(logs) < 4 {
-			logs = append(logs, event.Message)
+			logs = append(logs, endpoint.Redact(event.Message))
 		}
 	})
 	if err != nil {
-		message := strings.ReplaceAll(err.Error(), endpoint.Password, "[REDACTED]")
+		message := endpoint.Redact(err.Error())
 		writeErrorCode(w, http.StatusBadGateway, "connection.failed", message)
 		return
 	}
@@ -173,7 +173,7 @@ func (s *Server) listFolders(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	folders, err := lister.ListFolders(ctx, endpoint)
 	if err != nil {
-		message := strings.ReplaceAll(err.Error(), endpoint.Password, "[REDACTED]")
+		message := endpoint.Redact(err.Error())
 		writeErrorCode(w, http.StatusBadGateway, "folders.failed", message)
 		return
 	}

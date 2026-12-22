@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -234,5 +235,64 @@ func shutdownManager(t *testing.T, manager *Manager) {
 	defer cancel()
 	if err := manager.Shutdown(ctx); err != nil {
 		t.Fatalf("Shutdown() error = %v", err)
+	}
+}
+
+type leakingEngine struct{ controlledEngine }
+
+func (*leakingEngine) Migrate(_ context.Context, request migrator.Request, emit func(migrator.Event)) (migrator.Result, error) {
+	leak := "source " + request.Source.Password + " destination " + request.Destination.Password
+	emit(migrator.Event{Type: "log", Message: leak, CurrentFolder: leak})
+	return migrator.Result{}, errors.New(leak)
+}
+
+func TestOverlappingPasswordsNeverReachViewsStreamOrSQLite(t *testing.T) {
+	for _, pair := range [][2]string{{"overlap-abc", "overlap-abcTAIL"}, {"overlap-abcTAIL", "overlap-abc"}} {
+		path := filepath.Join(t.TempDir(), "history.db")
+		store, err := OpenSQLiteStore(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		manager, err := NewManagerWithStore(&leakingEngine{controlledEngine{available: true}}, Config{MaxConcurrent: 1}, store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := validRequest()
+		request.Source.Password, request.Destination.Password = pair[0], pair[1]
+		view, err := manager.Start(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		exposed := fmt.Sprintf("%+v", waitForStatus(t, manager, view.ID, StatusFailed))
+		events, unsubscribe, ok := manager.SubscribeFrom(view.ID, 0)
+		if !ok {
+			t.Fatal("subscription rejected")
+		}
+		for event := range events {
+			exposed += fmt.Sprintf("%+v", event)
+		}
+		unsubscribe()
+		if err := manager.Shutdown(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		files, err := filepath.Glob(path + "*")
+		if err != nil || len(files) == 0 {
+			t.Fatalf("database files: %v %v", files, err)
+		}
+		for _, file := range files {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			exposed += string(data)
+		}
+		if !strings.Contains(exposed, "[REDACTED]") {
+			t.Fatal("test did not observe the redacted output")
+		}
+		for _, fragment := range []string{"overlap", "TAIL"} {
+			if strings.Contains(exposed, fragment) {
+				t.Errorf("source %q, destination %q: fragment %q leaked", pair[0], pair[1], fragment)
+			}
+		}
 	}
 }

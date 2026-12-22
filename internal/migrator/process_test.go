@@ -70,6 +70,31 @@ func TestRunImapsyncProcessScrubsChildEnvironmentSecrets(t *testing.T) {
 	}
 }
 
+func TestRunImapsyncProcessScrubsOverlappingPasswords(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"overlap-abc123", "overlap-abc123XYZ"},
+		{"overlap-abc123XYZ", "overlap-abc123"},
+		{"abc123-overlap", "XYZabc123-overlap"},
+	} {
+		request := testRequest()
+		request.Source.Password, request.Destination.Password = pair[0], pair[1]
+		cmd := helperProcessCommand(context.Background(), "secrets")
+		cmd.Env = imapsyncEnvironment(cmd.Env, pair[0], pair[1])
+		var output strings.Builder
+		_, err := runImapsyncProcess(context.Background(), cmd, request, func(event Event) {
+			output.WriteString(event.Message + "\n")
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, fragment := range []string{"abc123", "XYZ", "overlap"} {
+			if strings.Contains(output.String(), fragment) {
+				t.Errorf("source %q, destination %q: fragment %q leaked in %q", pair[0], pair[1], fragment, output.String())
+			}
+		}
+	}
+}
+
 func TestRunImapsyncProcessCancellationIsBounded(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
