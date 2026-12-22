@@ -5,9 +5,9 @@ Preview tags are immutable and are not silently promoted to stable.
 
 ## Unreleased
 
-- Password redaction finds all matches before replacing any, so similar mailbox
-  passwords cannot leave a fragment in migration logs. Worker messages are no
-  longer cut in the middle of a UTF-8 character.
+- Password redaction joins overlapping matches, including a password that overlaps
+  itself, so no fragment stays in migration logs next to a mask. Worker messages
+  are no longer cut in the middle of a UTF-8 character.
 - Public target policy rejects IPv6 forms that can embed an internal IPv4
   address (NAT64, 6to4, Teredo, IPv4-compatible), zoned addresses, `0.0.0.0/8`
   and other special-purpose ranges. Environments that depend on DNS64/NAT64

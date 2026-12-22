@@ -71,6 +71,7 @@ func ExecuteTransient(ctx context.Context, config TransientConfig) error {
 		defer cancelOperation()
 		err := config.Engine.TestConnection(operationContext, payload.Endpoint, func(event migrator.Event) {
 			event.Message = payload.Endpoint.Redact(event.Message)
+			event.CurrentFolder = payload.Endpoint.Redact(event.CurrentFolder)
 			if writeErr := encoder.write(protocolMessage{Type: messageEvent, Event: &event}); writeErr != nil {
 				cancelOperation()
 			}

@@ -8,8 +8,11 @@
 - Reproduced first with synthetic passwords: the imapsync adapter left the tail of
   a password that contained the other one. No real leak was observed. Existing
   masks are unchanged; `currentFolder` is now redacted in local modes as well.
-- Tests cover both password orders, partial overlap, the actual child-process
-  output path, job view, event stream and SQLite files, and UTF-8 at size limits.
+- Review found that a password overlapping itself still left a tail; matching is
+  now a single linear pass over all overlaps, without storing every occurrence.
+- Tests cover both password orders, partial and self overlap, an exhaustive
+  comparison on short texts, the actual child-process output path, HTTP details,
+  SSE, job view, SQLite files (open WAL and after shutdown) and UTF-8 limits.
 - Not covered: a password transformed by the server or imapsync (for example
   base64 or IMAP quoting) does not match literally. Clearing helpers are unchanged.
 - Next two steps: (1) safe responses for unknown manager errors; (2) job admission

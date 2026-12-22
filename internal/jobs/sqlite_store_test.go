@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -242,13 +241,40 @@ type leakingEngine struct{ controlledEngine }
 
 func (*leakingEngine) Migrate(_ context.Context, request migrator.Request, emit func(migrator.Event)) (migrator.Result, error) {
 	leak := "source " + request.Source.Password + " destination " + request.Destination.Password
-	emit(migrator.Event{Type: "log", Message: leak, CurrentFolder: leak})
+	emit(migrator.Event{Type: "leak", Message: leak, CurrentFolder: leak})
 	return migrator.Result{}, errors.New(leak)
 }
 
-func TestOverlappingPasswordsNeverReachViewsStreamOrSQLite(t *testing.T) {
+func TestOverlappingPasswordsNeverReachViewStreamOrSQLite(t *testing.T) {
+	const want = "source [REDACTED] destination [REDACTED]"
 	for _, pair := range [][2]string{{"overlap-abc", "overlap-abcTAIL"}, {"overlap-abcTAIL", "overlap-abc"}} {
+		check := func(channel, text string) {
+			t.Helper()
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: redacted text is missing, so the check proves nothing", channel)
+			}
+			for _, fragment := range []string{"overlap", "TAIL"} {
+				if strings.Contains(text, fragment) {
+					t.Errorf("%s: source %q, destination %q: fragment %q leaked", channel, pair[0], pair[1], fragment)
+				}
+			}
+		}
 		path := filepath.Join(t.TempDir(), "history.db")
+		readFiles := func() string {
+			files, err := filepath.Glob(path + "*")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var content strings.Builder
+			for _, file := range files {
+				data, err := os.ReadFile(file)
+				if err != nil {
+					t.Fatal(err)
+				}
+				content.Write(data)
+			}
+			return content.String()
+		}
 		store, err := OpenSQLiteStore(path)
 		if err != nil {
 			t.Fatal(err)
@@ -263,36 +289,29 @@ func TestOverlappingPasswordsNeverReachViewsStreamOrSQLite(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		exposed := fmt.Sprintf("%+v", waitForStatus(t, manager, view.ID, StatusFailed))
+		failed := waitForStatus(t, manager, view.ID, StatusFailed)
+		check("view error", failed.Error)
+		check("view folder", failed.CurrentFolder)
+
 		events, unsubscribe, ok := manager.SubscribeFrom(view.ID, 0)
 		if !ok {
 			t.Fatal("subscription rejected")
 		}
+		leaks := 0
 		for event := range events {
-			exposed += fmt.Sprintf("%+v", event)
+			if event.Event.Type == "leak" {
+				leaks++
+				check("stream message", event.Event.Message)
+				check("stream folder", event.Event.CurrentFolder)
+			}
 		}
 		unsubscribe()
-		if err := manager.Shutdown(context.Background()); err != nil {
-			t.Fatal(err)
+		if leaks != 1 {
+			t.Fatalf("stream delivered %d engine events, want 1", leaks)
 		}
-		files, err := filepath.Glob(path + "*")
-		if err != nil || len(files) == 0 {
-			t.Fatalf("database files: %v %v", files, err)
-		}
-		for _, file := range files {
-			data, err := os.ReadFile(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			exposed += string(data)
-		}
-		if !strings.Contains(exposed, "[REDACTED]") {
-			t.Fatal("test did not observe the redacted output")
-		}
-		for _, fragment := range []string{"overlap", "TAIL"} {
-			if strings.Contains(exposed, fragment) {
-				t.Errorf("source %q, destination %q: fragment %q leaked", pair[0], pair[1], fragment)
-			}
-		}
+		// Read once with the live WAL and once after it has been checkpointed.
+		check("SQLite files while open", readFiles())
+		shutdownManager(t, manager)
+		check("SQLite files after shutdown", readFiles())
 	}
 }

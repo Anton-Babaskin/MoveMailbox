@@ -23,6 +23,16 @@ func TestSecrets(t *testing.T) {
 		{"suffix", "XYZabc123 abc123", []string{"abc123", "XYZabc123"}, "# #"},
 		{"inside", "XabcY abc", []string{"abc", "XabcY"}, "# #"},
 		{"partial overlap", "<abcXdef>", []string{"abcX", "Xdef"}, "<#>"},
+		{"self overlap", "ababa", []string{"aba"}, "#"},
+		{"self overlap inside text", "xабабаy", []string{"аба"}, "x#y"},
+		{"long self overlap chain", "<ababababa>", []string{"aba"}, "<#>"},
+		{"adjacent repeats stay separate", "abaaba", []string{"aba"}, "##"},
+		{"chain across secrets", "ababab", []string{"aba", "bab"}, "#"},
+		{"cyrillic chain across secrets", "xабабабy", []string{"аба", "баб"}, "x#y"},
+		{"overlap then separate", "ababa aba", []string{"aba"}, "# #"},
+		{"self overlap inside longer secret", "aba ababaX", []string{"aba", "ababaX"}, "# #"},
+		{"repeated character", "xaaaaay", []string{"aa"}, "x#y"},
+		{"single character", "aab", []string{"a"}, "##b"},
 		{"whole value", "secret", []string{"secret"}, "#"},
 		{"cyrillic", "пароль: тайна!", []string{"тайна"}, "пароль: #!"},
 	} {
@@ -38,6 +48,55 @@ func TestSecrets(t *testing.T) {
 				t.Errorf("reversed order: Secrets() = %q, want %q", got, test.want)
 			}
 		})
+	}
+}
+
+// Compares every short text over a small alphabet with a direct definition:
+// mark all occurrences, then join only the ones that really overlap.
+func TestSecretsMatchesDefinitionExhaustively(t *testing.T) {
+	words := []string{""}
+	for index := 0; index < len(words); index++ {
+		if len(words[index]) < 8 {
+			words = append(words, words[index]+"a", words[index]+"b")
+		}
+	}
+	reference := func(value string, secrets ...string) string {
+		var result strings.Builder
+		covered := 0
+		for start := 0; start < len(value); start++ {
+			end := 0
+			for _, secret := range secrets {
+				if secret != "" && strings.HasPrefix(value[start:], secret) {
+					end = max(end, start+len(secret))
+				}
+			}
+			switch {
+			case end > 0 && start >= covered:
+				result.WriteByte('#')
+				covered = end
+			case end > 0:
+				covered = max(covered, end)
+			case start >= covered:
+				result.WriteByte(value[start])
+			}
+		}
+		return result.String()
+	}
+	for _, value := range words {
+		for _, first := range words[:31] {
+			for _, second := range words[:31] {
+				if got, want := Secrets(value, "#", first, second), reference(value, first, second); got != want {
+					t.Fatalf("Secrets(%q, %q, %q) = %q, want %q", value, first, second, got, want)
+				}
+			}
+		}
+	}
+}
+
+func TestSecretsJoinsOverlapsAcrossLongestLogLine(t *testing.T) {
+	line := strings.Repeat("a", 1<<20)
+	if got := Secrets(line, Mask, strings.Repeat("a", 4096), "aa"); got != Mask {
+		t.Fatalf("result length = %d, want one mask", len(got))
 	}
 }
 

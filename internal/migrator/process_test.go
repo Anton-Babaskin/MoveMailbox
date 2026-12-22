@@ -95,6 +95,23 @@ func TestRunImapsyncProcessScrubsOverlappingPasswords(t *testing.T) {
 	}
 }
 
+func TestRunImapsyncProcessScrubsSelfOverlappingPassword(t *testing.T) {
+	for _, pair := range [][2]string{{"aba", "ababaX"}, {"ababaX", "aba"}} {
+		request := testRequest()
+		request.Source.Password, request.Destination.Password = pair[0], pair[1]
+		var messages []string
+		_, err := runImapsyncProcess(context.Background(), helperProcessCommand(context.Background(), "self-overlap"), request, func(event Event) {
+			messages = append(messages, event.Message)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := messages[len(messages)-1], "<"+imapsyncLogMask+">"; got != want {
+			t.Errorf("source %q, destination %q: event = %q, want %q", pair[0], pair[1], got, want)
+		}
+	}
+}
+
 func TestRunImapsyncProcessCancellationIsBounded(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -198,6 +215,8 @@ func TestImapsyncHelperProcess(t *testing.T) {
 	case "secrets":
 		fmt.Fprintln(os.Stdout, os.Getenv("IMAPSYNC_PASSWORD1"))
 		fmt.Fprintln(os.Stderr, os.Getenv("IMAPSYNC_PASSWORD2"))
+	case "self-overlap":
+		fmt.Fprintln(os.Stdout, "<ababa>")
 	case "hang":
 		fmt.Fprintln(os.Stdout, "ready-to-cancel")
 		for {
