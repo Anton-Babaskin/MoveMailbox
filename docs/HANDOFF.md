@@ -18,6 +18,16 @@
 - Next two steps: (1) safe responses for unknown manager errors; (2) job admission
   without waiting for the worker under the global lock. Nothing was deployed.
 
+## Unknown manager errors (2026-12-22)
+
+- Audit step 3, finding S3. `writeManagerError` keeps every known status and code but
+  answers with fixed texts; anything unknown is 500 `internal.error`.
+- The log gets only the operation and Go error type, never the error text.
+- This closes a defensive gap; no actual leak was observed. `/api/health`,
+  `/api/ready`, request validation and message language are unchanged.
+- Next two steps: (1) job admission without waiting for the worker under the global
+  lock; (2) the same for eviction. Nothing was deployed.
+
 ## Public target policy (2026-12-22)
 
 - Go 1.27.5 PR #98 is merged in main 18192d4. Branch `fix/ssrf-embedded-ipv4` is

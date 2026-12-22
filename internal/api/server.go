@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"mime"
 	"net"
 	"net/http"
@@ -200,7 +201,7 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) {
 		view, err = s.manager.Start(request)
 	}
 	if err != nil {
-		writeManagerError(w, err)
+		writeManagerError(w, "start", err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, view)
@@ -237,7 +238,7 @@ func (s *Server) cancelJob(w http.ResponseWriter, r *http.Request) {
 		err = s.manager.Cancel(r.PathValue("id"))
 	}
 	if err != nil {
-		writeManagerError(w, err)
+		writeManagerError(w, "cancel", err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true})
@@ -449,26 +450,29 @@ func writeError(w http.ResponseWriter, status int, err error) {
 	writeErrorCode(w, status, "request.failed", err.Error())
 }
 
-func writeManagerError(w http.ResponseWriter, err error) {
+// writeManagerError answers with fixed texts only. A manager error can wrap
+// storage or network details, which belong neither in a response nor in the log.
+func writeManagerError(w http.ResponseWriter, operation string, err error) {
 	switch {
 	case errors.Is(err, jobs.ErrJobNotFound):
-		writeErrorCode(w, http.StatusNotFound, "job.not_found", err.Error())
+		writeErrorCode(w, http.StatusNotFound, "job.not_found", jobs.ErrJobNotFound.Error())
 	case errors.Is(err, jobs.ErrJobFinished):
-		writeErrorCode(w, http.StatusConflict, "job.finished", err.Error())
+		writeErrorCode(w, http.StatusConflict, "job.finished", jobs.ErrJobFinished.Error())
 	case errors.Is(err, jobs.ErrJobLimitReached):
-		writeErrorCode(w, http.StatusTooManyRequests, "job.limit_reached", err.Error())
+		writeErrorCode(w, http.StatusTooManyRequests, "job.limit_reached", jobs.ErrJobLimitReached.Error())
 	case errors.Is(err, jobs.ErrOwnerJobLimitReached):
-		writeErrorCode(w, http.StatusTooManyRequests, "session.job_limit_reached", err.Error())
+		writeErrorCode(w, http.StatusTooManyRequests, "session.job_limit_reached", jobs.ErrOwnerJobLimitReached.Error())
 	case errors.Is(err, jobs.ErrEngineUnavailable):
-		writeErrorCode(w, http.StatusServiceUnavailable, "engine.unavailable", err.Error())
+		writeErrorCode(w, http.StatusServiceUnavailable, "engine.unavailable", jobs.ErrEngineUnavailable.Error())
 	case errors.Is(err, jobs.ErrManagerShuttingDown):
-		writeErrorCode(w, http.StatusServiceUnavailable, "manager.shutting_down", err.Error())
+		writeErrorCode(w, http.StatusServiceUnavailable, "manager.shutting_down", jobs.ErrManagerShuttingDown.Error())
 	case errors.Is(err, jobs.ErrPersistenceUnavailable):
 		writeErrorCode(w, http.StatusServiceUnavailable, "storage.unavailable", "история заданий временно недоступна")
 	case errors.Is(err, jobs.ErrStopUnconfirmed):
 		writeErrorCode(w, http.StatusServiceUnavailable, "worker.stop_unconfirmed", jobs.ErrStopUnconfirmed.Error())
 	default:
-		writeErrorCode(w, http.StatusBadRequest, "validation.request", err.Error())
+		log.Printf("api: unexpected job manager error during %s (%T)", operation, err)
+		writeErrorCode(w, http.StatusInternalServerError, "internal.error", "внутренняя ошибка сервера")
 	}
 }
 
