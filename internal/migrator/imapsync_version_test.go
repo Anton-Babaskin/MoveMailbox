@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -110,6 +111,30 @@ func TestAvailableRequiresUsableProgramAndNoticesReplacement(t *testing.T) {
 	install(now.Add(-time.Minute))
 	if checks.usable(program, clock) {
 		t.Fatal("a replaced program kept the old result")
+	}
+}
+
+func TestAvailableNoticesLostExecutePermission(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no execute permission bits")
+	}
+	data, err := os.ReadFile(os.Args[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(t.TempDir(), "imapsync")
+	if err := os.WriteFile(program, data, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MOVEMAILBOX_FAKE_IMAPSYNC", "2.319")
+	if !(ImapsyncEngine{Binary: program}).Available() {
+		t.Fatal("working program is not available")
+	}
+	if err := os.Chmod(program, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if (ImapsyncEngine{Binary: program}).Available() || imapsyncChecks.usable(program, time.Now) {
+		t.Fatal("a program that may no longer be executed kept its remembered result")
 	}
 }
 
