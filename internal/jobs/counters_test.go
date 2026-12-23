@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -113,6 +114,88 @@ func TestNewAttemptClearsCountersAndCompletedDoesNotInventRemaining(t *testing.T
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 			defer cancel()
 			_ = manager.Shutdown(ctx)
+		})
+	}
+}
+
+type partialEngine struct {
+	controlledEngine
+	copied chan struct{}
+	fail   chan struct{}
+}
+
+func (engine *partialEngine) Migrate(ctx context.Context, _ migrator.Request, emit func(migrator.Event)) (migrator.Result, error) {
+	emit(migrator.Event{Type: "progress", Phase: PhaseCopying, Transferred: 184, Skipped: 5, Bytes: 38_400_000})
+	engine.copied <- struct{}{}
+	// Neither path reports counters, as with a worker that only returns an error.
+	select {
+	case <-ctx.Done():
+		return migrator.Result{}, ctx.Err()
+	case <-engine.fail:
+		return migrator.Result{}, errors.New("connection lost")
+	}
+}
+
+func TestInterruptedJobKeepsObservedCountersInSQLite(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		interrupt func(*testing.T, *Manager, *partialEngine, string)
+		status    Status
+	}{
+		{"application shutdown", func(t *testing.T, manager *Manager, _ *partialEngine, _ string) { shutdownManager(t, manager) }, StatusCancelled},
+		{"cancellation", func(t *testing.T, manager *Manager, _ *partialEngine, id string) {
+			if err := manager.Cancel(id); err != nil {
+				t.Fatal(err)
+			}
+			shutdownManager(t, manager)
+		}, StatusCancelled},
+		{"failure without a result", func(t *testing.T, manager *Manager, engine *partialEngine, id string) {
+			close(engine.fail)
+			waitForStatus(t, manager, id, StatusFailed)
+			shutdownManager(t, manager)
+		}, StatusFailed},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "history.db")
+			open := func(engine migrator.Engine) *Manager {
+				store, err := OpenSQLiteStore(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				manager, err := NewManagerWithStore(engine, Config{MaxConcurrent: 1, CompletedTTL: -1}, store)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return manager
+			}
+			engine := &partialEngine{controlledEngine: controlledEngine{available: true}, copied: make(chan struct{}, 1), fail: make(chan struct{})}
+			manager := open(engine)
+			started, err := manager.Start(validRequest())
+			if err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-engine.copied:
+			case <-time.After(5 * time.Second):
+				t.Fatal("engine did not start")
+			}
+			test.interrupt(t, manager, engine, started.ID)
+
+			restarted := open(&controlledEngine{available: true})
+			defer shutdownManager(t, restarted)
+			view, ok := restarted.Get(started.ID)
+			if !ok || view.Status != test.status || len(view.RecentEvents) == 0 {
+				t.Fatalf("restored job = %+v, exists = %v", view, ok)
+			}
+			final := view.RecentEvents[len(view.RecentEvents)-1]
+			for _, counters := range [][3]int64{{view.Transferred, view.Skipped, view.Bytes}, {final.Transferred, final.Skipped, final.Bytes}} {
+				if counters != [3]int64{184, 5, 38_400_000} {
+					t.Errorf("counters after restart = %v, want the observed ones", counters)
+				}
+			}
+			if final.Type != "finished" || view.Progress == 100 {
+				t.Errorf("partial copy looks complete: event %q, progress %d", final.Type, view.Progress)
+			}
 		})
 	}
 }

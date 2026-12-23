@@ -18,6 +18,8 @@ Preview tags are immutable and are not silently promoted to stable.
   advisories reported by govulncheck for 1.27.3. No application code changes.
 - Unexpected job manager errors return HTTP 500 `internal.error` with a fixed text
   instead of 400 with internal details. Known error codes are unchanged.
+- Closing the application or a failure without a result keeps the last observed
+  message and byte counters in history instead of resetting them to zero.
 
 ## v0.5.0-rc.2 — 2026-10-23
 
