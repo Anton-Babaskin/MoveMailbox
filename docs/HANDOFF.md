@@ -1,8 +1,18 @@
 # Engineering handoff — 2026-12-22
 
+## Self-hosted website fonts (2026-12-22)
+
+- CI builds failed repeatedly in `next/font/google`: Google sometimes returns font
+  links without a file extension, which the Next loader cannot parse. The same
+  14 WOFF2 files now live in `web/fonts/` and load through `next/font/local`.
+- Files were compared byte for byte with a previous build. A build with outbound
+  web access blocked passed, and 12 Chrome screenshots of six pages matched exactly.
+- Only the temporary fallback metrics, visible before a font loads, differ slightly.
+- To update a font, replace its subset files and ranges in `web/lib/fonts.ts`.
+
 ## Shared secret redaction (2026-12-22)
 
-- PR #99 is merged in main 90bda9f. Branch `fix/shared-redaction`: new
+- PR #100 is merged in main fccf05a, after #99 in 90bda9f. It adds a
   dependency-free `internal/redact`, used through `Request.Redact` and
   `Endpoint.Redact` instead of separate copies in api, jobs, worker and migrator.
 - Reproduced first with synthetic passwords: the imapsync adapter left the tail of
@@ -17,6 +27,16 @@
   base64 or IMAP quoting) does not match literally. Clearing helpers are unchanged.
 - Next two steps: (1) safe responses for unknown manager errors; (2) job admission
   without waiting for the worker under the global lock. Nothing was deployed.
+
+## Unknown manager errors (2026-12-22)
+
+- Audit step 3, finding S3. `writeManagerError` keeps every known status and code but
+  answers with fixed texts; anything unknown is 500 `internal.error`.
+- The log gets only the operation and Go error type, never the error text.
+- This closes a defensive gap; no actual leak was observed. `/api/health`,
+  `/api/ready`, request validation and message language are unchanged.
+- Next two steps: (1) job admission without waiting for the worker under the global
+  lock; (2) the same for eviction. Nothing was deployed.
 
 ## Public target policy (2026-12-22)
 
@@ -35,7 +55,7 @@
 
 ## Go 1.27.5 toolchain (2026-12-22)
 
-- Owner approved the audit plan (draft PR #97, `docs/codebase-audit`): ten small
+- Owner approved the [audit plan](AUDIT-2026-12.md) (PR #97): ten small
   PRs, starting with this one. Branch `build/go-1.27.5`; no Go source changes.
 - CI on PR #97 failed at govulncheck: five reachable standard-library advisories
   in pinned Go 1.27.3. Module toolchain, CI, release and Docker builder now use

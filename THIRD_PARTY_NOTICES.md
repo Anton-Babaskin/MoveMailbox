@@ -37,6 +37,18 @@ This table is intentionally not a full transitive license inventory.
 Use `go list -m all` for the resolved graph and inspect each module's exact
 license before producing a distributable notice bundle.
 
+## Website fonts
+
+Unmodified WOFF2 subsets served by Google Fonts, stored in `web/fonts/` and
+shipped with the website and the embedded interface under the SIL Open Font
+License 1.1. The license texts are published with the site under `/licenses/`.
+
+| Font | Google Fonts version | License text |
+| --- | --- | --- |
+| Manrope | v23 | [OFL](web/public/licenses/OFL-manrope.txt) |
+| JetBrains Mono | v24 | [OFL](web/public/licenses/OFL-jetbrains-mono.txt) |
+| Instrument Serif Italic | v5 | [OFL](web/public/licenses/OFL-instrument-serif.txt) |
+
 ## External operator tools
 
 The backup workflow uses **age 1.3.2** ([source](https://github.com/FiloSottile/age/tree/v1.3.2)),

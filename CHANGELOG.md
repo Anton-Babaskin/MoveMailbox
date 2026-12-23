@@ -5,6 +5,8 @@ Preview tags are immutable and are not silently promoted to stable.
 
 ## Unreleased
 
+- Website fonts are stored in the repository, so website and Docker builds no
+  longer download them from Google. The font files themselves are unchanged.
 - Password redaction joins overlapping matches, including a password that overlaps
   itself, so no fragment stays in migration logs next to a mask. Worker messages
   are no longer cut in the middle of a UTF-8 character.
@@ -17,6 +19,8 @@ Preview tags are immutable and are not silently promoted to stable.
   are not supported in public mode.
 - Build toolchain updated to Go 1.27.5: fixes five reachable standard-library
   advisories reported by govulncheck for 1.27.3. No application code changes.
+- Unexpected job manager errors return HTTP 500 `internal.error` with a fixed text
+  instead of 400 with internal details. Known error codes are unchanged.
 
 ## v0.5.0-rc.2 — 2026-10-23
 
