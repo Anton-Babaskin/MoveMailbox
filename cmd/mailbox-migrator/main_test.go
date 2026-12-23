@@ -52,9 +52,11 @@ func TestDefaultDatabasePathUsesPrivateApplicationDirectory(t *testing.T) {
 	if err != nil {
 		t.Skipf("user config directory unavailable: %v", err)
 	}
-	want := filepath.Join(configDirectory, "MoveMailbox", "movemailbox.db")
-	if path := defaultDatabasePath(); path != want {
-		t.Fatalf("defaultDatabasePath() = %q, want %q", path, want)
+	for demo, name := range map[bool]string{false: "movemailbox.db", true: "movemailbox-demo.db"} {
+		want := filepath.Join(configDirectory, "MoveMailbox", name)
+		if path := defaultDatabasePath(demo); path != want {
+			t.Fatalf("defaultDatabasePath(%v) = %q, want %q", demo, path, want)
+		}
 	}
 }
 
@@ -89,7 +91,7 @@ func TestAcquireListenerFallsBackWhenPortIsBusy(t *testing.T) {
 	}
 	defer occupied.Close()
 
-	listener, publicURL, reused, err := acquireListener(occupied.Addr().String(), true)
+	listener, publicURL, reused, err := acquireListener(occupied.Addr().String(), true, "demo")
 	if err != nil {
 		t.Fatalf("expected fallback listener, got %v", err)
 	}

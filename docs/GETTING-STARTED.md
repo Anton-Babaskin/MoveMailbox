@@ -5,12 +5,16 @@
 1. Download the newest ZIP from [Releases](https://github.com/Anton-Babaskin/MoveMailbox/releases).
 2. Extract the archive completely.
 3. Run `START-DEMO.cmd` to explore the interface without contacting mail servers.
-4. After installing a compatible `imapsync`, run `START-REAL.cmd` for real work.
+4. For real work put `imapsync.exe` 2.314 or newer from the
+   [official Windows ZIP](https://imapsync.lamiral.info/dist/) next to
+   `movemailbox.exe` and run `START-REAL.cmd`.
 
 Keep the small console window open while the app is running. Diagnostics are
-written to `movemailbox.log` next to the executable. If port `8080` is occupied,
-MoveMailbox opens the existing instance or selects another free local port.
-Migration history is stored in `%AppData%\MoveMailbox\movemailbox.db` by default.
+written to `movemailbox.log` next to the executable. If port `8080` is used by
+another program, MoveMailbox selects a free local port. A running MoveMailbox is
+opened only when it works in the same mode; otherwise the start is refused.
+Migration history is stored in `%AppData%\MoveMailbox\movemailbox.db` by default,
+demo history in `movemailbox-demo.db` beside it.
 The database contains mailbox identifiers, status, counters and bounded logs,
 but never IMAP passwords. Use `--database` to select another location.
 
@@ -34,7 +38,9 @@ already embed the interface; users do not need Node.
 
 ### Real migration with imapsync
 
-Install `imapsync`, make sure it is available in `PATH`, then run:
+Install `imapsync` 2.314 or newer (macOS: `brew install imapsync`), make sure it is
+available in `PATH`, then run the command below. The program is checked before the
+browser opens; a missing, broken or older one stops the start with instructions.
 
 ```bash
 go run ./cmd/mailbox-migrator --open

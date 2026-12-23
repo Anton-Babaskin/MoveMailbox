@@ -32,9 +32,11 @@ func (e ImapsyncEngine) binary() string {
 	return e.Binary
 }
 
+// Available reports whether imapsync can really be used: it starts and is a
+// supported version. A file that merely exists does not make a transfer possible.
 func (e ImapsyncEngine) Available() bool {
-	_, err := e.resolveBinary()
-	return err == nil
+	binary, err := e.resolveBinary()
+	return err == nil && imapsyncChecks.usable(binary, time.Now)
 }
 
 func (e ImapsyncEngine) resolveBinary() (string, error) {
