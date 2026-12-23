@@ -1,0 +1,26 @@
+# Exact inputs of scripts/build-engine.sh: name, URL, SHA-256. Modules are built in this order.
+imapsync https://imapsync.lamiral.info/dist2/imapsync-2.314.tgz 34e1715c6584889ff3bd9c0acc2fab254446282beda90c8e5a71a83b3a59dbca
+openssl https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+perl-darwin-arm64 https://github.com/skaji/relocatable-perl/releases/download/5.44.0.1/perl-darwin-arm64.tar.gz 13fbfb88318f2648a8142c2896f349e2455daecc62833444083fca54b6fc559a
+perl-darwin-amd64 https://github.com/skaji/relocatable-perl/releases/download/5.44.0.1/perl-darwin-amd64.tar.gz e87d294855663c69895c2576a71e029a24c2bd720880c482ea2c279f76d16ad6
+perl-linux-amd64 https://github.com/skaji/relocatable-perl/releases/download/5.44.0.1/perl-linux-amd64.tar.gz 2e30ac0797cbd1de563ea9efd04f49391f9f389aa97d5b28fca3a96f7bc15926
+perl-linux-arm64 https://github.com/skaji/relocatable-perl/releases/download/5.44.0.1/perl-linux-arm64.tar.gz 19d398d0e0e2aa6d34cdce12372fe598b10444ad7e08fe2dad45d824af987734
+module:Parse::RecDescent https://cpan.metacpan.org/authors/id/J/JT/JTBRAUN/Parse-RecDescent-1.967015.tar.gz 1943336a4cb54f1788a733f0827c0c55db4310d5eae15e542639c9dd85656e37
+module:Mozilla::CA https://cpan.metacpan.org/authors/id/L/LW/LWP/Mozilla-CA-20261204.tar.gz f945bd61c5188c36587981d89884f3c4d0e77f5eba759372da405eae71755966
+module:Digest::HMAC_SHA1 https://cpan.metacpan.org/authors/id/A/AR/ARODLAND/Digest-HMAC-1.05.tar.gz 215cb59cba610745cfb2d4b3f8ef756d590e57e3ad7986a992e87c4969fcdc7a
+module:Socket6 https://cpan.metacpan.org/authors/id/U/UM/UMEMOTO/Socket6-0.29.tar.gz 468915fa3a04dcf6574fc957eff495915e24569434970c91ee8e4e1459fc9114
+module:IO::Socket::INET6 https://cpan.metacpan.org/authors/id/S/SH/SHLOMIF/IO-Socket-INET6-2.73.tar.gz b6da746853253d5b4ac43191b4f69a4719595ee13a7ca676a8054cf36e6d16bb
+module:Net::SSLeay https://cpan.metacpan.org/authors/id/C/CH/CHRISN/Net-SSLeay-1.96.tar.gz ab213691685fb2a576c669cbc8d9266f8165a31563ad15b7c4030b94adfc0753
+module:IO::Socket::SSL https://cpan.metacpan.org/authors/id/S/SU/SULLR/IO-Socket-SSL-2.095.tar.gz 7e764392b1b8bd44e654183c082b75be47800e98d7cd325f0e1b76c7d9a6b768
+module:Term::ReadKey https://cpan.metacpan.org/authors/id/J/JS/JSTOWE/TermReadKey-2.38.tar.gz 5a645878dc570ac33661581fbb090ff24ebce17d43ea53fd22e105a856a47290
+module:Regexp::Common https://cpan.metacpan.org/authors/id/A/AB/ABIGAIL/Regexp-Common-2024080801.tar.gz 0677afaec8e1300cefe246b4d809e75cdf55e2cc0f77c486d13073b69ab4fbdd
+module:Encode::IMAPUTF7 https://cpan.metacpan.org/authors/id/R/RJ/RJBS/Encode-IMAPUTF7-1.07.tar.gz 52352b8ac0843b932f2a3c4abf817d3ce5a1b71274e1ad9d4e4eb094eb0f1d1c
+module:Unicode::String https://cpan.metacpan.org/authors/id/G/GA/GAAS/GAAS/Unicode-String-2.10.tar.gz 894a110ece479546af8afec0972eec7320c86c4dea4e6b354dff3c7526ba9b68
+module:File::Copy::Recursive https://cpan.metacpan.org/authors/id/D/DM/DMUEY/File-Copy-Recursive-0.45.tar.gz d3971cf78a8345e38042b208bb7b39cb695080386af629f4a04ffd6549df1157
+module:Authen::NTLM https://cpan.metacpan.org/authors/id/N/NB/NBEBOUT/NTLM-1.09.tar.gz c823e30cda76bc15636e584302c960e2b5eeef9517c2448f7454498893151f85
+module:Mail::IMAPClient https://cpan.metacpan.org/authors/id/P/PL/PLOBBES/Mail-IMAPClient-3.43.tar.gz 093c97fac15b47a8fe4d2936ef2df377abf77cc8ab74092d2128bb945d1fb46f
+module:IO::Tee https://cpan.metacpan.org/authors/id/N/NE/NEILB/IO-Tee-0.66.tar.gz 2d9ce7206516f9c30863a367aa1c2b9b35702e369b0abaa15f99fb2cc08552e0
+module:Data::Uniqid https://cpan.metacpan.org/authors/id/M/MW/MWX/Data-Uniqid-0.12.tar.gz b6919ba49b9fe98bfdf3e8accae7b9b7f78dc9e71ebbd0b7fef7a45d99324ccb
+module:Readonly https://cpan.metacpan.org/authors/id/S/SA/SANKO/Readonly-2.05.tar.gz 4b23542491af010d44a5c7c861244738acc74ababae6b8838d354dfb19462b5e
+module:Sys::MemInfo https://cpan.metacpan.org/authors/id/S/SC/SCRESTO/Sys-MemInfo-0.99.tar.gz 0786319d3a3a8bae5d727939244bf17e140b714f52734d5e9f627203e4cf3e3b
+module:File::Tail https://cpan.metacpan.org/authors/id/M/MG/MGRABNAR/File-Tail-1.3.tar.gz 26d09f81836e43eae40028d5283fe5620fe6fe6278bf3eb8eb600c48ec34afc7
