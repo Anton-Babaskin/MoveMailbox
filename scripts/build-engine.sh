@@ -23,7 +23,7 @@ sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum 
 fetch() {
   local name="$1" directory="$2" url hash
   read -r url hash < <(awk -v name="${name}" '$1 == name { print $2, $3 }' "${root}/scripts/engine.lock")
-  curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output "${work}/download" "${url}"
+  curl --fail --silent --show-error --location --retry 5 --output "${work}/download" "${url}"
   if [[ "$(sha256 "${work}/download")" != "${hash}" ]]; then echo "checksum mismatch: ${name}" >&2; exit 1; fi
   mkdir -p "${directory}"
   tar -xzf "${work}/download" -C "${directory}" --strip-components=1
@@ -31,9 +31,10 @@ fetch() {
 
 if [[ "${os}" == windows ]]; then
   read -r url hash < <(awk '$1 == "imapsync-windows" { print $2, $3 }' "${root}/scripts/engine.lock")
-  curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output "${work}/imapsync.zip" "${url}"
+  curl --fail --silent --show-error --location --retry 5 --output "${work}/imapsync.zip" "${url}"
   if [[ "$(sha256 "${work}/imapsync.zip")" != "${hash}" ]]; then echo 'checksum mismatch: imapsync-windows' >&2; exit 1; fi
-  unzip -q "${work}/imapsync.zip" -d "${work}"
+  # Git Bash has no unzip; the tar shipped with Windows reads ZIP archives.
+  (cd "${work}" && "$(cygpath -u "${SYSTEMROOT}")/System32/tar.exe" -xf imapsync.zip)
   cp "${work}/imapsync_2.314/imapsync.exe" "${output}/imapsync.exe"
   cp "${root}/scripts/engine.lock" "${output}/SOURCES.txt"
   fetch imapsync "${work}/source"
