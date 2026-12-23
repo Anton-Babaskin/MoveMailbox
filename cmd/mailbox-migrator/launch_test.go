@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -17,7 +16,7 @@ import (
 )
 
 func TestAcquireListenerReusesOnlyTheSameMode(t *testing.T) {
-	const health = `{"product":%q,"status":"ok","engine":%q,"execution":%q}`
+	const health = `{"product":%q,"status":"ok","engine":%q,"execution":%q,"available":true}`
 	for _, test := range []struct {
 		name, body, requested string
 		reused                bool
@@ -28,6 +27,8 @@ func TestAcquireListenerReusesOnlyTheSameMode(t *testing.T) {
 		{"demo never opens real", fmt.Sprintf(health, "movemailbox", "imapsync", "in-process"), "demo", false},
 		{"legacy product in demo", fmt.Sprintf(health, "mailbox-migrator", "demo", "in-process"), "imapsync", false},
 		{"unknown engine", fmt.Sprintf(health, "movemailbox", "other", "in-process"), "imapsync", false},
+		{"engine not ready", `{"product":"movemailbox","status":"ok","engine":"imapsync","execution":"in-process","available":false}`, "imapsync", false},
+		{"readiness unknown", `{"product":"movemailbox","status":"ok","engine":"imapsync","execution":"in-process"}`, "imapsync", false},
 		{"missing mode", `{"product":"movemailbox","status":"ok"}`, "imapsync", false},
 		{"hosted instance", fmt.Sprintf(health, "movemailbox", "imapsync", "remote-worker"), "imapsync", false},
 		{"public instance requested", fmt.Sprintf(health, "movemailbox", "imapsync", "in-process"), "", false},
@@ -83,25 +84,41 @@ func TestLaunchRefusesUnsafeStart(t *testing.T) {
 		t.Fatalf("missing imapsync: %s", output)
 	}
 
-	demo := exec.Command(binary, "--demo", "--addr="+address, "--database=off", "--open=false")
-	demo.Env = environment
-	if err := demo.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = demo.Process.Kill(); _ = demo.Wait() }()
-	deadline := time.Now().Add(20 * time.Second)
-	for {
-		if instance, found := findInstance("http://" + address); found {
-			encoded, _ := json.Marshal(instance)
-			if instance.Engine != "demo" {
-				t.Fatalf("demo reports %s", encoded)
+	// An instance started without a browser keeps running, but must not be
+	// reported as ready or opened by a later start.
+	serve := func(arguments ...string) (runningInstance, func()) {
+		t.Helper()
+		server := exec.Command(binary, append([]string{"--addr=" + address, "--database=off", "--open=false"}, arguments...)...)
+		server.Env = environment
+		if err := server.Start(); err != nil {
+			t.Fatal(err)
+		}
+		stop := func() { _ = server.Process.Kill(); _ = server.Wait() }
+		for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+			if instance, found := findInstance("http://" + address); found {
+				return instance, stop
 			}
-			break
+			if time.Now().After(deadline) {
+				stop()
+				t.Fatal("server did not start")
+			}
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("demo did not start")
-		}
-		time.Sleep(20 * time.Millisecond)
+	}
+	// This very program exists and is executable, yet is not imapsync.
+	unusable := "--imapsync=" + binary
+	instance, stop := serve(unusable)
+	if instance.Available {
+		t.Error("an unusable program was reported as ready")
+	}
+	if output := run(unusable); !strings.Contains(output, "imapsync в нём не готов") {
+		t.Errorf("start beside an instance without imapsync: %s", output)
+	}
+	stop()
+
+	instance, stop = serve("--demo")
+	defer stop()
+	if instance.Engine != "demo" {
+		t.Fatalf("demo reports %+v", instance)
 	}
 	if output := run(missing); !strings.Contains(output, "в другом режиме (демо") || strings.Contains(output, "запущен:") {
 		t.Fatalf("real start beside demo: %s", output)

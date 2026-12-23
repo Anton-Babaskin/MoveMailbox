@@ -463,6 +463,10 @@ func acquireListener(address string, interactive bool, engineName string) (net.L
 			return nil, requestedURL, false, fmt.Errorf("%s уже запущен по адресу %s в другом режиме (%s), а запрошен %s; закройте его и повторите запуск",
 				api.ProductName, requestedURL, modeName(instance.Engine), modeName(engineName))
 		}
+		// It may run without a usable imapsync, for example after --open=false.
+		if !instance.Available {
+			return nil, requestedURL, false, fmt.Errorf("%s уже запущен по адресу %s, но imapsync в нём не готов; закройте его и повторите запуск", api.ProductName, requestedURL)
+		}
 		return nil, requestedURL, true, nil
 	}
 
@@ -492,6 +496,7 @@ type runningInstance struct {
 	Status    string `json:"status"`
 	Engine    string `json:"engine"`
 	Execution string `json:"execution"`
+	Available bool   `json:"available"`
 }
 
 func findInstance(baseURL string) (runningInstance, bool) {

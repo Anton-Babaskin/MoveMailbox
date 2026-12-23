@@ -68,3 +68,62 @@ func TestCheckVersionReportsMissingAndHangingProgram(t *testing.T) {
 		t.Fatalf("hanging program: error = %v", err)
 	}
 }
+
+func TestAvailableRequiresUsableProgramAndNoticesReplacement(t *testing.T) {
+	now := time.Now()
+	clock := func() time.Time { return now }
+	checks := &versionChecks{results: make(map[string]versionCheck)}
+	program := filepath.Join(t.TempDir(), "imapsync.exe")
+	install := func(modified time.Time) {
+		t.Helper()
+		data, err := os.ReadFile(os.Args[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(program, data, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(program, modified, modified); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if checks.usable(program, clock) {
+		t.Fatal("missing program is usable")
+	}
+	install(now.Add(-time.Hour))
+	t.Setenv("MOVEMAILBOX_FAKE_IMAPSYNC", "2.100")
+	if checks.usable(program, clock) {
+		t.Fatal("old version is usable")
+	}
+	t.Setenv("MOVEMAILBOX_FAKE_IMAPSYNC", "2.319")
+	if checks.usable(program, clock) {
+		t.Fatal("failure was not remembered for a moment")
+	}
+	now = now.Add(imapsyncFailureTTL)
+	if !checks.usable(program, clock) {
+		t.Fatal("a repaired program was not examined again")
+	}
+	t.Setenv("MOVEMAILBOX_FAKE_IMAPSYNC", "2.100")
+	if !checks.usable(program, clock) {
+		t.Fatal("success must be remembered for the same file")
+	}
+	install(now.Add(-time.Minute))
+	if checks.usable(program, clock) {
+		t.Fatal("a replaced program kept the old result")
+	}
+}
+
+func TestAvailableRejectsFileThatIsNotImapsync(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "imapsync")
+	for _, mode := range []os.FileMode{0o600, 0o700} {
+		if err := os.WriteFile(file, []byte("not a program"), mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(file, mode); err != nil {
+			t.Fatal(err)
+		}
+		if (ImapsyncEngine{Binary: file}).Available() {
+			t.Fatalf("a text file with mode %o is available", mode)
+		}
+	}
+}

@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 )
 
 // Oldest imapsync release exercised with the options and exit codes used here.
@@ -18,6 +21,47 @@ const (
 
 var imapsyncVersionPattern = regexp.MustCompile(`^([0-9]{1,4})\.([0-9]{1,6})$`)
 
+const (
+	// The Windows build unpacks itself on the first start, which can be slow.
+	imapsyncCheckTimeout = time.Minute
+	// A failure is retried soon: the user may be installing the program now.
+	imapsyncFailureTTL = 3 * time.Second
+)
+
+// imapsyncChecks remembers results by program file, so health probes stay cheap
+// and a replaced program is examined again.
+var imapsyncChecks = &versionChecks{results: make(map[string]versionCheck)}
+
+type versionCheck struct {
+	size     int64
+	modified time.Time
+	checked  time.Time
+	usable   bool
+}
+
+type versionChecks struct {
+	mu      sync.Mutex // also keeps concurrent probes from starting the program twice
+	results map[string]versionCheck
+}
+
+func (checks *versionChecks) usable(binary string, now func() time.Time) bool {
+	info, err := os.Stat(binary)
+	if err != nil {
+		return false
+	}
+	checks.mu.Lock()
+	defer checks.mu.Unlock()
+	last, known := checks.results[binary]
+	if known && last.size == info.Size() && last.modified.Equal(info.ModTime()) && (last.usable || now().Sub(last.checked) < imapsyncFailureTTL) {
+		return last.usable
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), imapsyncCheckTimeout)
+	defer cancel()
+	_, err = runVersionCheck(ctx, binary)
+	checks.results[binary] = versionCheck{size: info.Size(), modified: info.ModTime(), checked: now(), usable: err == nil}
+	return err == nil
+}
+
 // CheckVersion runs the configured imapsync without any server or credentials
 // and rejects a missing, broken or untested program.
 func (e ImapsyncEngine) CheckVersion(ctx context.Context) (string, error) {
@@ -25,6 +69,10 @@ func (e ImapsyncEngine) CheckVersion(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return runVersionCheck(ctx, binary)
+}
+
+func runVersionCheck(ctx context.Context, binary string) (string, error) {
 	cmd := exec.CommandContext(ctx, binary, "--version")
 	configureProcess(cmd)
 	cmd.WaitDelay = processWaitDelay
