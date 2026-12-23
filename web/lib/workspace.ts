@@ -6,7 +6,7 @@ import { createGuestClient } from '../../sdk/guest-client.mjs';
 import type { workspaceRuntime } from '@/content/sections/workspace-runtime';
 import { href, type Lang } from '@/i18n/config';
 import { providers, providerByEmail } from '@/data/providers';
-import { bindMirrorReset } from './mirror-safety.mjs';
+import { bindMirrorReset, createMirrorConsent } from './mirror-safety.mjs';
 
 /**
  * В исходном макете это была глобальная переменная одного большого
@@ -251,6 +251,9 @@ export function initWorkspace(
      сам не добавит, и мы не делаем вид, что добавит.
      ================================================================== */
   var folders = null;
+  /* Снимает подтверждение строгого зеркала; назначается в его блоке ниже. */
+  var disarmMirror = function(){};
+  var consent = createMirrorConsent();
 
   function rows(){ return $$('#flist .frow'); }
   function chosen(){
@@ -301,6 +304,7 @@ export function initWorkspace(
       function toggle(){
         var off = box2.classList.toggle('off');
         row.setAttribute('aria-checked', off ? 'false' : 'true');
+        disarmMirror();
         recount();
       }
       row.addEventListener('click', toggle);
@@ -310,6 +314,7 @@ export function initWorkspace(
       box.appendChild(row);
     });
     folders = rows().map(function(r){ return r.dataset.name; });
+    disarmMirror();
     var toggleAll = $('#fallBtn');
     if(toggleAll) toggleAll.hidden = folders.length === 0;
   }
@@ -339,6 +344,7 @@ export function initWorkspace(
         r.querySelector('.bx').classList.toggle('off', !turnOn);
         r.setAttribute('aria-checked', turnOn ? 'true' : 'false');
       });
+      disarmMirror();
       recount();
     });
   })();
@@ -400,7 +406,9 @@ export function initWorkspace(
   })();
 
   /* ---- strict mirror ---- */
-  /* строгое зеркало удаляет письма — включается только через явное подтверждение */
+  /* Строгое зеркало удаляет письма, поэтому подтверждение одноразовое и
+     относится к точному плану: ящики, папки, подпапка, режим. План показан в
+     окне подтверждения и ещё раз сверяется перед отправкой (mirror-safety). */
   (function(){
     var btn=$('#strict'); if(!btn) return;
     var title=btn.previousElementSibling.querySelector('strong');
@@ -409,8 +417,28 @@ export function initWorkspace(
       btn.textContent = on ? T.strictDisable : T.strictEnable;
       title.textContent = on ? T.strictTitleOn : T.strictTitleOff;
       btn.closest('.strict').classList.toggle('armed', on);
+      if(on) consent.grant(plan()); else consent.revoke();
+    }
+    disarmMirror = function(){ if(btn.dataset.on==='1') setState(false); };
+    /* Имена приходят из полей и с чужого сервера — только текстом. */
+    function describe(list){
+      var p = plan(), o = p.options;
+      function row(label, value){
+        var dt=document.createElement('dt'), dd=document.createElement('dd');
+        dt.textContent=label; dd.textContent=value;
+        list.appendChild(dt); list.appendChild(dd);
+      }
+      row(T.sideSource, p.source.username + ' @ ' + p.source.host);
+      row(T.sideDestination, p.destination.username + ' @ ' + p.destination.host);
+      row(T.confirmFolders, o.folders ? o.folders.join(', ') : T.allFolders);
+      if(o.destinationSubfolder) row(T.confirmSubfolder, o.destinationSubfolder);
     }
     function ask(){
+      /* Без адресов подтверждать нечего: непонятно, где будут удалены письма. */
+      var problems=['source','destination'].map(invalid).filter(Boolean);
+      if(problems.length){ formError(problems.join(' · ')); return; }
+      if(folders !== null && chosen().length === 0){ formError(T.startNeedsFolders); return; }
+      formError(null);
       var back=document.createElement('div');
       back.className='confirm-back';
       back.innerHTML =
@@ -418,6 +446,7 @@ export function initWorkspace(
           '<div class="confirm-ico"><svg><use href="#al"/></svg></div>'+
           '<h3 id="cfT">'+T.confirmTitle+'</h3>'+
           '<p>'+T.confirmTextA+'<b>'+T.confirmTextStrong+'</b>'+T.confirmTextB+'</p>'+
+          '<dl class="confirm-plan" id="cfPlan"></dl>'+
           '<label class="confirm-check"><input type="checkbox" id="cfAck">'+
             '<span class="bx off"><svg><use href="#ck"/></svg></span>'+
             '<span>'+T.confirmAck+'</span></label>'+
@@ -426,6 +455,7 @@ export function initWorkspace(
             '<button class="btn btn-danger" id="cfYes" disabled>'+T.confirmYes+'</button>'+
           '</div>'+
         '</div>';
+      describe(back.querySelector('#cfPlan'));
       var prevFocus=document.activeElement;
       document.body.appendChild(back);
       var ack=back.querySelector('#cfAck'), yes=back.querySelector('#cfYes'),
@@ -464,11 +494,9 @@ export function initWorkspace(
     });
     /* подтверждение выдано под конкретную пару ящиков: меняются реквизиты
        любой стороны или стороны меняются местами — зеркало сбрасывается */
-    bindMirrorReset($$('.mbx input, .mbx select'), function(){
-      if(btn.dataset.on==='1') setState(false);
-    });
+    bindMirrorReset($$('.mbx input, .mbx select'), disarmMirror);
     var swapBtn=$('#swap');
-    if(swapBtn) swapBtn.addEventListener('click',function(){ if(btn.dataset.on==='1') setState(false); });
+    if(swapBtn) swapBtn.addEventListener('click', disarmMirror);
   })();
 
   /* ---- run modes ---- */
@@ -489,6 +517,7 @@ export function initWorkspace(
   }
   $$('[data-mode]').forEach(function(i){ i.addEventListener('change',function(){
     if(i.checked)$$('[data-mode]').forEach(function(o){ if(o!==i)o.checked=false; });
+    disarmMirror();
     modeSync(); });});
 
   /* ==================================================================
@@ -750,17 +779,15 @@ export function initWorkspace(
       dryRun: on('verbose'), justLogin: on('creds'),
       justFolderSizes: on('sizes'), justFolders: on('folders')
     };
-    var strict = $('#strict');
-    if(strict && strict.dataset.on === '1'){
-      /* Оба флага и только после двух подтверждений в интерфейсе. */
-      opts.strictMirror = true;
-      opts.strictMirrorConfirmed = true;
-    }
     var picked = selectedFolders();
     if(picked && picked.length) opts.folders = picked;
     var sub = document.querySelector('input[data-subfolder]');
     if(sub && sub.value.trim()) opts.destinationSubfolder = sub.value.trim();
     return opts;
+  }
+
+  function plan(){
+    return { source: endpoint('source'), destination: endpoint('destination'), options: buildOptions() };
   }
 
   if(bStart) bStart.addEventListener('click', function(){
@@ -771,6 +798,16 @@ export function initWorkspace(
       hint(T.startNeedsFolders, true);
       formError(T.startNeedsFolders);
       return;
+    }
+    var job = plan(), strict = $('#strict');
+    if(strict && strict.dataset.on === '1'){
+      /* Подтверждение тратится здесь: ни повторный запуск, ни повтор после
+         ошибки его не унаследуют. План изменился — задание не уходит. */
+      var confirmed = consent.spend(job);
+      disarmMirror();
+      if(!confirmed){ formError(T.confirmStale); return; }
+      job.options.strictMirror = true;
+      job.options.strictMirrorConfirmed = true;
     }
     formError(null);
     running=true; stopping=false; lost=false;
@@ -787,11 +824,7 @@ export function initWorkspace(
     startTicker();
     status(T.statusQueued, 'run');
     controls();
-    client.start({
-      source: endpoint('source'),
-      destination: endpoint('destination'),
-      options: buildOptions()
-    }).then(function(job){
+    client.start(job).then(function(job){
       if(!job || !job.id) throw new Error(T.noJobId);
       remember(job.id);
       renderView(job);

@@ -1037,6 +1037,10 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .confirm-ico svg{width:22px;height:22px}
 .confirm h3{font-size:1.28rem;margin-bottom:10px}
 .confirm p{font-size:.92rem;color:var(--ink-2)}
+.confirm-plan{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0 0;font-size:.86rem;
+  max-height:9.5rem;overflow-y:auto}
+.confirm-plan dt{color:var(--ink-3)}
+.confirm-plan dd{margin:0;overflow-wrap:anywhere}
 .confirm-check{display:flex;gap:12px;align-items:flex-start;margin-top:18px;padding:14px;
   border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:.89rem;background:var(--surf-2)}
 .confirm-check:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
