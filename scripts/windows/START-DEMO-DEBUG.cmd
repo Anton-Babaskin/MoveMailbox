@@ -1,6 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+chcp 65001 >nul
 
 echo MoveMailbox diagnostic mode
 echo Keep this window open while testing.

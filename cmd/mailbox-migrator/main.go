@@ -55,7 +55,7 @@ func main() {
 	maxConcurrent := flag.Int("max-concurrent", envInt("MOVEMAILBOX_MAX_CONCURRENT", envInt("MM_MAX_CONCURRENT", 2)), "maximum number of concurrent migrations")
 	maxJobs := flag.Int("max-jobs", envInt("MOVEMAILBOX_MAX_JOBS", 256), "maximum number of queued and retained migration jobs")
 	historyTTL := flag.Duration("history-ttl", envDuration("MOVEMAILBOX_HISTORY_TTL", 24*time.Hour), "how long completed job history is retained")
-	databasePath := flag.String("database", env("MOVEMAILBOX_DATABASE", defaultDatabasePath()), "SQLite history path, or 'off' to keep history in memory")
+	databasePath := flag.String("database", env("MOVEMAILBOX_DATABASE", ""), "SQLite history path, or 'off' to keep history in memory (default: per-user application directory, separate for demo)")
 	allowedHostsFlag := flag.String("allowed-hosts", env("MOVEMAILBOX_ALLOWED_HOSTS", ""), "comma-separated additional HTTP Host values allowed by the local API")
 	publicMode := flag.Bool("public", envBool("MOVEMAILBOX_PUBLIC_MODE", false), "enable protected guest sessions for deployment behind HTTPS")
 	maxActivePerSession := flag.Int("max-active-per-session", envInt("MOVEMAILBOX_MAX_ACTIVE_PER_SESSION", 1), "maximum active migrations for one guest session in public mode")
@@ -89,7 +89,15 @@ func main() {
 	if *demo {
 		engine = migrator.DemoEngine{}
 	}
-	listener, publicURL, reused, err := acquireListener(*address, *openBrowser)
+	if strings.TrimSpace(*databasePath) == "" {
+		*databasePath = defaultDatabasePath(*demo)
+	}
+	// A public instance is never the local application a user meant to open.
+	reuseEngine := ""
+	if !*publicMode {
+		reuseEngine = engine.Name()
+	}
+	listener, publicURL, reused, err := acquireListener(*address, *openBrowser, reuseEngine)
 	if err != nil {
 		log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
 	}
@@ -101,6 +109,16 @@ func main() {
 		return
 	}
 	defer listener.Close()
+	if !*publicMode && !*demo {
+		if err := checkImapsync(migrator.ImapsyncEngine{Binary: *imapsyncBinary}); err != nil {
+			// The browser user must learn this before typing mailbox passwords.
+			// A server started without a browser keeps its health endpoint.
+			if *openBrowser {
+				log.Fatal(err)
+			}
+			log.Print(err)
+		}
+	}
 
 	managerConfig := jobs.Config{
 		MaxConcurrent: *maxConcurrent,
@@ -404,7 +422,31 @@ func runWorker(arguments []string) int {
 	return 0
 }
 
-func acquireListener(address string, interactive bool) (net.Listener, string, bool, error) {
+func checkImapsync(engine migrator.ImapsyncEngine) error {
+	log.Printf("Проверяем imapsync…")
+	// The Windows build unpacks itself on the first start, which can be slow.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	version, err := engine.CheckVersion(ctx)
+	if err != nil {
+		return fmt.Errorf("настоящий перенос недоступен: %w\n%s", err, imapsyncHelp(runtime.GOOS))
+	}
+	log.Printf("Найден imapsync %s", version)
+	return nil
+}
+
+func imapsyncHelp(goos string) string {
+	install := "Установите imapsync по инструкции для вашей системы: https://imapsync.lamiral.info/#install"
+	switch goos {
+	case "windows":
+		install = "Скачайте ZIP для Windows с https://imapsync.lamiral.info/dist/ и положите imapsync.exe рядом с movemailbox.exe."
+	case "darwin":
+		install = "Установите imapsync через Homebrew (https://brew.sh): brew install imapsync"
+	}
+	return install + "\nПосле установки запустите MoveMailbox снова. Посмотреть интерфейс без переноса почты: запуск с параметром --demo."
+}
+
+func acquireListener(address string, interactive bool, engineName string) (net.Listener, string, bool, error) {
 	listener, err := net.Listen("tcp", address)
 	if err == nil {
 		return listener, "http://" + browserAddress(listener.Addr().String()), false, nil
@@ -414,7 +456,13 @@ func acquireListener(address string, interactive bool) (net.Listener, string, bo
 	}
 
 	requestedURL := "http://" + browserAddress(address)
-	if isExistingInstance(requestedURL) {
+	if instance, found := findInstance(requestedURL); found {
+		// Opening the wrong mode would show a simulated transfer as a real one,
+		// or start a real one from a demo. An unknown mode is treated the same.
+		if engineName == "" || instance.Engine != engineName || instance.Execution != "in-process" {
+			return nil, requestedURL, false, fmt.Errorf("%s уже запущен по адресу %s в другом режиме (%s), а запрошен %s; закройте его и повторите запуск",
+				api.ProductName, requestedURL, modeName(instance.Engine), modeName(engineName))
+		}
 		return nil, requestedURL, true, nil
 	}
 
@@ -439,25 +487,38 @@ func isLoopbackAddress(address string) bool {
 	return net.ParseIP(host).IsLoopback()
 }
 
-func isExistingInstance(baseURL string) bool {
+type runningInstance struct {
+	Product   string `json:"product"`
+	Status    string `json:"status"`
+	Engine    string `json:"engine"`
+	Execution string `json:"execution"`
+}
+
+func findInstance(baseURL string) (runningInstance, bool) {
 	client := &http.Client{Timeout: 1200 * time.Millisecond}
 	response, err := client.Get(strings.TrimRight(baseURL, "/") + "/api/health")
 	if err != nil {
-		return false
+		return runningInstance{}, false
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return false
+	var instance runningInstance
+	if response.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(response.Body, 16*1024)).Decode(&instance) != nil {
+		return runningInstance{}, false
 	}
-	var health struct {
-		Product string `json:"product"`
-		Status  string `json:"status"`
+	return instance, instance.Product == api.ProductID || instance.Product == api.LegacyProductID
+}
+
+func modeName(engine string) string {
+	switch engine {
+	case (migrator.DemoEngine{}).Name():
+		return "демо, почта не переносится"
+	case (migrator.ImapsyncEngine{}).Name():
+		return "настоящий перенос"
+	case "":
+		return "серверный или неизвестный"
+	default:
+		return engine
 	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, 16*1024)).Decode(&health); err != nil {
-		return false
-	}
-	knownProduct := health.Product == api.ProductID || health.Product == api.LegacyProductID
-	return knownProduct && health.Status == "ok"
 }
 
 func setupLogging() *os.File {
@@ -476,14 +537,19 @@ func setupLogging() *os.File {
 	return file
 }
 
-func defaultDatabasePath() string {
+// Demo jobs are simulated, so they must not appear in the history of real ones.
+func defaultDatabasePath(demo bool) string {
+	name := "movemailbox.db"
+	if demo {
+		name = "movemailbox-demo.db"
+	}
 	if configDirectory, err := os.UserConfigDir(); err == nil {
-		return filepath.Join(configDirectory, "MoveMailbox", "movemailbox.db")
+		return filepath.Join(configDirectory, "MoveMailbox", name)
 	}
 	if executable, err := os.Executable(); err == nil {
-		return filepath.Join(filepath.Dir(executable), "movemailbox.db")
+		return filepath.Join(filepath.Dir(executable), name)
 	}
-	return "movemailbox.db"
+	return name
 }
 
 func env(name, fallback string) string {
