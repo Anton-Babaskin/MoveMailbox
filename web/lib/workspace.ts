@@ -415,17 +415,24 @@ export function initWorkspace(
   (function(){
     var btn=$('#strict'); if(!btn) return;
     var title=btn.previousElementSibling.querySelector('strong');
-    function setState(on){
+    var closeDialog=null;
+    function setState(on, shown){
       btn.dataset.on = on ? '1' : '';
       btn.textContent = on ? T.strictDisable : T.strictEnable;
       title.textContent = on ? T.strictTitleOn : T.strictTitleOff;
       btn.closest('.strict').classList.toggle('armed', on);
-      if(on) consent.grant(plan()); else consent.revoke();
+      /* Разрешается показанный план, а не тот, что в форме сейчас. */
+      if(on) consent.grant(shown); else consent.revoke();
     }
-    disarmMirror = function(){ if(btn.dataset.on==='1') setState(false); };
+    /* Поздний ответ сервера может поменять папки под открытым окном: такое
+       окно закрывается, потому что описывает уже другой план. */
+    disarmMirror = function(){
+      if(closeDialog){ closeDialog(); formError(T.confirmStale); }
+      if(btn.dataset.on==='1') setState(false);
+    };
     /* Имена приходят из полей и с чужого сервера — только текстом. */
-    function describe(list){
-      var p = plan(), o = p.options;
+    function describe(list, p){
+      var o = p.options;
       function row(label, value){
         var dt=document.createElement('dt'), dd=document.createElement('dd');
         dt.textContent=label; dd.textContent=value;
@@ -458,7 +465,8 @@ export function initWorkspace(
             '<button class="btn btn-danger" id="cfYes" disabled>'+T.confirmYes+'</button>'+
           '</div>'+
         '</div>';
-      describe(back.querySelector('#cfPlan'));
+      var shown=plan();
+      describe(back.querySelector('#cfPlan'), shown);
       var prevFocus=document.activeElement;
       document.body.appendChild(back);
       var ack=back.querySelector('#cfAck'), yes=back.querySelector('#cfYes'),
@@ -473,6 +481,7 @@ export function initWorkspace(
           ack.dispatchEvent(new Event('change')); }
       });
       function close(){
+        closeDialog=null;
         back.remove(); document.removeEventListener('keydown',onKey);
         if(prevFocus && prevFocus.focus) prevFocus.focus();
       }
@@ -488,7 +497,8 @@ export function initWorkspace(
       document.addEventListener('keydown',onKey);
       back.addEventListener('mousedown',function(e){ if(e.target===back) close(); });
       no.addEventListener('click',close);
-      yes.addEventListener('click',function(){ setState(true); close(); });
+      yes.addEventListener('click',function(){ close(); setState(true, shown); });
+      closeDialog=close;
       /* фокус на отмену: подтверждение не должно быть в одном нажатии */
       no.focus();
     }
