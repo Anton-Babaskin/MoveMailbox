@@ -53,8 +53,8 @@ func (e ImapsyncEngine) resolveBinary() (string, error) {
 			}
 			for _, candidateName := range candidates {
 				candidate := filepath.Join(filepath.Dir(executable), candidateName)
-				if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-					return candidate, nil
+				if program, err := exec.LookPath(candidate); err == nil {
+					return program, nil // exists and may be executed
 				}
 			}
 		}

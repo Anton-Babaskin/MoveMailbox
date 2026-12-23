@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -24,6 +23,7 @@ import (
 
 	"github.com/Anton-Babaskin/MoveMailbox/internal/api"
 	"github.com/Anton-Babaskin/MoveMailbox/internal/credentials"
+	"github.com/Anton-Babaskin/MoveMailbox/internal/filelock"
 	"github.com/Anton-Babaskin/MoveMailbox/internal/jobs"
 	"github.com/Anton-Babaskin/MoveMailbox/internal/migrator"
 	"github.com/Anton-Babaskin/MoveMailbox/internal/worker"
@@ -97,18 +97,46 @@ func main() {
 	if !*publicMode {
 		reuseEngine = engine.Name()
 	}
-	listener, publicURL, reused, err := acquireListener(*address, *openBrowser, reuseEngine)
-	if err != nil {
-		log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
-	}
-	if reused {
-		log.Printf("%s уже запущен: %s", api.ProductName, publicURL)
-		if err := openURL(publicURL); err != nil {
+	openExisting := func(url string) {
+		log.Printf("%s уже запущен: %s", api.ProductName, url)
+		if err := openURL(url); err != nil {
 			log.Printf("не удалось открыть браузер автоматически: %v", err)
 		}
-		return
 	}
-	defer listener.Close()
+	// One history file belongs to one local process, whatever port it uses. The
+	// claim comes first, so a second start waits for the first one to be ready.
+	var claim *historyClaim
+	if !*publicMode && !strings.EqualFold(strings.TrimSpace(*databasePath), "off") {
+		var err error
+		claim, err = claimHistory(*databasePath)
+		if errors.Is(err, filelock.ErrLocked) {
+			if !*openBrowser {
+				log.Fatalf("не удалось запустить %s: файл истории уже использует другая запущенная копия", api.ProductName)
+			}
+			log.Printf("%s уже запускается или работает, ждём готовности", api.ProductName)
+			url, err := waitForOwner(*databasePath, reuseEngine, ownerStartupTimeout)
+			if err != nil {
+				log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
+			}
+			openExisting(url)
+			return
+		}
+		if err != nil {
+			log.Fatalf("не удалось занять файл истории: %v", err)
+		}
+		defer claim.release()
+	}
+	// Explain a running copy in another mode before anything about this one.
+	if *openBrowser && isLoopbackAddress(*address) {
+		url := "http://" + browserAddress(*address)
+		if instance, found := findInstance(url); found {
+			if err := reusable(instance, url, reuseEngine); err != nil {
+				log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
+			}
+			openExisting(url)
+			return
+		}
+	}
 	if !*publicMode && !*demo {
 		if err := checkImapsync(migrator.ImapsyncEngine{Binary: *imapsyncBinary}); err != nil {
 			// The browser user must learn this before typing mailbox passwords.
@@ -119,6 +147,15 @@ func main() {
 			log.Print(err)
 		}
 	}
+	listener, publicURL, reused, err := acquireListener(*address, *openBrowser, reuseEngine)
+	if err != nil {
+		log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
+	}
+	if reused {
+		openExisting(publicURL)
+		return
+	}
+	defer listener.Close()
 
 	managerConfig := jobs.Config{
 		MaxConcurrent: *maxConcurrent,
@@ -203,6 +240,7 @@ func main() {
 		}
 		serveError <- err
 	}()
+	claim.announce(publicURL)
 	log.Printf("%s запущен: %s (engine=%s)", api.ProductName, publicURL, engine.Name())
 	if *publicMode {
 		log.Printf("Публичный режим: гостевые сессии и защищённый worker включены")
@@ -457,15 +495,8 @@ func acquireListener(address string, interactive bool, engineName string) (net.L
 
 	requestedURL := "http://" + browserAddress(address)
 	if instance, found := findInstance(requestedURL); found {
-		// Opening the wrong mode would show a simulated transfer as a real one,
-		// or start a real one from a demo. An unknown mode is treated the same.
-		if engineName == "" || instance.Engine != engineName || instance.Execution != "in-process" {
-			return nil, requestedURL, false, fmt.Errorf("%s уже запущен по адресу %s в другом режиме (%s), а запрошен %s; закройте его и повторите запуск",
-				api.ProductName, requestedURL, modeName(instance.Engine), modeName(engineName))
-		}
-		// It may run without a usable imapsync, for example after --open=false.
-		if !instance.Available {
-			return nil, requestedURL, false, fmt.Errorf("%s уже запущен по адресу %s, но imapsync в нём не готов; закройте его и повторите запуск", api.ProductName, requestedURL)
+		if err := reusable(instance, requestedURL, engineName); err != nil {
+			return nil, requestedURL, false, err
 		}
 		return nil, requestedURL, true, nil
 	}
@@ -489,41 +520,6 @@ func isLoopbackAddress(address string) bool {
 		return true
 	}
 	return net.ParseIP(host).IsLoopback()
-}
-
-type runningInstance struct {
-	Product   string `json:"product"`
-	Status    string `json:"status"`
-	Engine    string `json:"engine"`
-	Execution string `json:"execution"`
-	Available bool   `json:"available"`
-}
-
-func findInstance(baseURL string) (runningInstance, bool) {
-	client := &http.Client{Timeout: 1200 * time.Millisecond}
-	response, err := client.Get(strings.TrimRight(baseURL, "/") + "/api/health")
-	if err != nil {
-		return runningInstance{}, false
-	}
-	defer response.Body.Close()
-	var instance runningInstance
-	if response.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(response.Body, 16*1024)).Decode(&instance) != nil {
-		return runningInstance{}, false
-	}
-	return instance, instance.Product == api.ProductID || instance.Product == api.LegacyProductID
-}
-
-func modeName(engine string) string {
-	switch engine {
-	case (migrator.DemoEngine{}).Name():
-		return "демо, почта не переносится"
-	case (migrator.ImapsyncEngine{}).Name():
-		return "настоящий перенос"
-	case "":
-		return "серверный или неизвестный"
-	default:
-		return engine
-	}
 }
 
 func setupLogging() *os.File {
