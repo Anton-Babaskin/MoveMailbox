@@ -67,6 +67,15 @@ export function Workspace({ lang }: { lang: Lang }) {
             </p>
           )}
 
+          {/* Готовность программы: настоящий перенос или «движок не готов».
+              Стоит до полей по той же причине, что и предупреждение выше.
+              Текст ставит код, когда узнаёт режим у сервера. */}
+          <div className="ws-mode" id="wsMode" role="status" hidden>
+            <svg aria-hidden="true"><use href="#al" /></svg>
+            <span id="wsModeText"></span>
+            <button className="btn btn-g" type="button" id="wsModeRetry" hidden>{rt.modeRetry}</button>
+          </div>
+
           <div className="panes">
             <div className="mbx">
               <div className="mbx-head">
@@ -199,9 +208,9 @@ export function Workspace({ lang }: { lang: Lang }) {
           <div style={{ padding: '2px 24px 18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div className="keep" id="keepNote">
               <svg aria-hidden="true"><use href="#sh" /></svg>
-              <p><b>{t.keepBold}</b> {t.keepText} <a href={href(lang, '/download')}>{t.keepLink}</a></p>
+              <p><b>{t.keepBold}</b> <span id="keepText">{t.keepText} </span><a id="keepLink" href={href(lang, '/download')}>{t.keepLink}</a></p>
             </div>
-            <p className="note" style={{ padding: '0' }}>{t.freeNote}</p>
+            <p className="note" id="freeNote" style={{ padding: '0' }}>{t.freeNote}</p>
           </div>
 
           <div className="mon">
@@ -214,6 +223,7 @@ export function Workspace({ lang }: { lang: Lang }) {
                 пропущено, объём. Две считаются здесь по часам браузера и по
                 реальным счётчикам — прошедшее время и оценка остатка; они
                 помечены знаком ≈, потому что это расчёт, а не поле API. */}
+            <p className="mon-simulated" id="monSimulated" hidden>{rt.simulatedResult}</p>
             <div className="mon-s">
               <div><small>{t.metricProgress}</small><strong id="mp">0%</strong></div>
               <div><small>{t.metricElapsed}</small><strong id="mel">00:00</strong></div>

@@ -14,6 +14,9 @@ Preview tags are immutable and are not silently promoted to stable.
   address (NAT64, 6to4, Teredo, IPv4-compatible), zoned addresses, `0.0.0.0/8`
   and other special-purpose ranges. Environments that depend on DNS64/NAT64
   are not supported in public mode.
+- The page checks the migration engine before asking for passwords: without a
+  working imapsync the fields stay closed, with a reason and a repeat check. Cloud
+  terms are hidden in the local program. Simulated jobs are always marked as such.
 - Strict mirror consent covers one run of exactly the confirmed plan: mailboxes,
   folders, subfolder and mode are shown before confirming and checked again before
   sending. Any change or a repeated run needs a new confirmation.

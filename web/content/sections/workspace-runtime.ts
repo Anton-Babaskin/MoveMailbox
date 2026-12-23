@@ -119,6 +119,16 @@ export const workspaceRuntime = {
     errUnavailable: 'Сервис временно недоступен. Попробуйте позже.',
     errForbidden: 'Сессия истекла или не подтверждена. Обновите страницу и повторите.',
     errNetwork: 'Сеть недоступна — запрос не дошёл до сервера',
+
+    /* --- режим программы --- */
+    modeRetry: 'Проверить снова',
+    modeSimulated: 'Проверочная сборка: перенос имитируется, письма не копируются. Настоящие пароли не вводите, скачайте обычную версию программы.',
+    modeReal: 'Настоящий перенос. Программа работает на этом компьютере и подключится к серверам, которые вы укажете.',
+    modeNoEngine: 'Перенос сейчас невозможен: программа imapsync не найдена или не запускается. Пароли пока не вводите. Установите imapsync и проверьте снова.',
+    modeUnknown: 'Не удалось узнать, в каком режиме работает программа, поэтому запуск отключён.',
+    simulatedResult: 'Имитация: письма не переносились, числа ниже придуманы.',
+    simulatedDone: 'Имитация завершена',
+    keepLocal: 'Пароли остаются на этом компьютере, передаются только вашим почтовым серверам и не сохраняются в истории.',
   },
   en: {
     offlineStatus: 'Online transfer is not live yet — the check is unavailable',
@@ -236,6 +246,16 @@ export const workspaceRuntime = {
     errUnavailable: 'The service is temporarily unavailable. Try again later.',
     errForbidden: 'The session expired or was not confirmed. Reload the page and try again.',
     errNetwork: 'No network — the request never reached the server',
+
+    /* --- режим программы --- */
+    modeRetry: 'Check again',
+    modeSimulated: 'Test build: the transfer is simulated and no messages are copied. Do not enter real passwords; download the regular version of the program.',
+    modeReal: 'Real transfer. The program runs on this computer and will connect to the servers you enter.',
+    modeNoEngine: 'A transfer is not possible now: imapsync was not found or does not start. Do not enter passwords yet. Install imapsync and check again.',
+    modeUnknown: 'The program did not report its mode, so starting is turned off.',
+    simulatedResult: 'Simulation: no messages were transferred, the numbers below are made up.',
+    simulatedDone: 'Simulation finished',
+    keepLocal: 'Passwords stay on this computer, go only to your mail servers and are not saved in history.',
   },
   uk: {
     offlineStatus: 'Онлайн-перенесення ще не запущене — перевірка недоступна',
@@ -353,5 +373,15 @@ export const workspaceRuntime = {
     errUnavailable: 'Сервіс тимчасово недоступний. Спробуйте пізніше.',
     errForbidden: 'Сесія завершилася або не підтверджена. Оновіть сторінку та повторіть.',
     errNetwork: 'Мережа недоступна — запит не дійшов до сервера',
+
+    /* --- режим программы --- */
+    modeRetry: 'Перевірити знову',
+    modeSimulated: 'Перевірна збірка: перенесення імітується, листи не копіюються. Справжні паролі не вводьте, завантажте звичайну версію програми.',
+    modeReal: 'Справжнє перенесення. Програма працює на цьому комп’ютері й підключиться до серверів, які ви вкажете.',
+    modeNoEngine: 'Перенесення зараз неможливе: програму imapsync не знайдено або вона не запускається. Паролі поки не вводьте. Встановіть imapsync та перевірте знову.',
+    modeUnknown: 'Не вдалося дізнатися, у якому режимі працює програма, тому запуск вимкнено.',
+    simulatedResult: 'Імітація: листи не переносилися, числа нижче вигадані.',
+    simulatedDone: 'Імітацію завершено',
+    keepLocal: 'Паролі залишаються на цьому комп’ютері, передаються лише вашим поштовим серверам і не зберігаються в історії.',
   },
 } as const;

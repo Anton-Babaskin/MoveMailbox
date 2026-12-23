@@ -17,7 +17,7 @@ func (DemoEngine) TestConnection(ctx context.Context, endpoint Endpoint, emit fu
 		return ctx.Err()
 	case <-time.After(650 * time.Millisecond):
 	}
-	emit(Event{Type: "log", Message: fmt.Sprintf("Соединение с %s:%d установлено", endpoint.Host, endpoint.Port), Timestamp: time.Now()})
+	emit(Event{Type: "log", Message: "Демо: подключения к серверу не было", Timestamp: time.Now()})
 	return nil
 }
 
@@ -86,7 +86,7 @@ func (DemoEngine) Migrate(ctx context.Context, request Request, emit func(Event)
 		}
 		folders = filtered
 	}
-	emit(Event{Type: "progress", Phase: "preparing", Progress: 3, Message: "Читаем структуру почтового ящика", Timestamp: time.Now()})
+	emit(Event{Type: "progress", Phase: "preparing", Progress: 3, Message: "Демо: почтовые ящики не читаются, папки и числа придуманы", Timestamp: time.Now()})
 
 	for index, folder := range folders {
 		select {
@@ -106,11 +106,11 @@ func (DemoEngine) Migrate(ctx context.Context, request Request, emit func(Event)
 			Transferred:   result.Transferred,
 			Skipped:       result.Skipped,
 			Bytes:         result.Bytes,
-			Message:       fmt.Sprintf("Папка %s перенесена", folder.name),
+			Message:       fmt.Sprintf("Демо: папка %s показана для примера", folder.name),
 			Timestamp:     time.Now(),
 		})
 	}
 
-	emit(Event{Type: "progress", Phase: "verifying", Progress: 100, Message: "Миграция проверена", Timestamp: time.Now()})
+	emit(Event{Type: "progress", Phase: "verifying", Progress: 100, Message: "Демо завершено: письма не переносились", Timestamp: time.Now()})
 	return result, nil
 }
