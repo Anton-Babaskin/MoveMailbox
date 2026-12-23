@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Build a self-contained imapsync for the current macOS or Linux machine.
+# Assemble a self-contained imapsync for the current machine. macOS and Linux
+# build it from source; Windows takes the author's standalone program.
 # Usage: scripts/build-engine.sh OUTPUT_DIRECTORY   (must not exist)
-# Needs a C compiler and make. Every download is checked against engine.lock.
+# macOS and Linux need a C compiler and make. Every download is checked against engine.lock.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,7 +11,7 @@ test ! -e "${output}"
 mkdir -p "${output}"
 output="$(cd "${output}" && pwd)"
 
-case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; *) echo 'unsupported system' >&2; exit 1 ;; esac
+case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; MINGW*|MSYS*) os=windows ;; *) echo 'unsupported system' >&2; exit 1 ;; esac
 case "$(uname -m)" in x86_64|amd64) arch=amd64 ;; arm64|aarch64) arch=arm64 ;; *) echo 'unsupported processor' >&2; exit 1 ;; esac
 jobs="$(getconf _NPROCESSORS_ONLN)"
 work="$(mktemp -d)"
@@ -27,6 +28,22 @@ fetch() {
   mkdir -p "${directory}"
   tar -xzf "${work}/download" -C "${directory}" --strip-components=1
 }
+
+if [[ "${os}" == windows ]]; then
+  read -r url hash < <(awk '$1 == "imapsync-windows" { print $2, $3 }' "${root}/scripts/engine.lock")
+  curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output "${work}/imapsync.zip" "${url}"
+  if [[ "$(sha256 "${work}/imapsync.zip")" != "${hash}" ]]; then echo 'checksum mismatch: imapsync-windows' >&2; exit 1; fi
+  unzip -q "${work}/imapsync.zip" -d "${work}"
+  cp "${work}/imapsync_2.314/imapsync.exe" "${output}/imapsync.exe"
+  cp "${root}/scripts/engine.lock" "${output}/SOURCES.txt"
+  fetch imapsync "${work}/source"
+  mkdir "${output}/licenses"
+  cp "${work}/source/LICENSE" "${output}/licenses/imapsync.txt"
+  version="$("${output}/imapsync.exe" --version | tr -d '\r')"
+  [[ "${version}" == 2.314 ]] || { echo "unexpected version: ${version}" >&2; exit 1; }
+  echo "imapsync ${version} for windows/${arch}: $(du -sh "${output}" | cut -f1)"
+  exit 0
+fi
 
 fetch "perl-${os}-${arch}" "${output}/perl"
 perl="${output}/perl/bin/perl"
@@ -46,7 +63,11 @@ while read -r name _; do
   module="${name#module:}"
   source="${work}/${module//::/-}"
   fetch "${name}" "${source}"
-  (cd "${source}" && OPENSSL_PREFIX="${work}/ssl" "${perl}" Makefile.PL INSTALLDIRS=site && make && make install) \
+  (cd "${source}" && export OPENSSL_PREFIX="${work}/ssl" && if [[ -f Makefile.PL ]]; then
+      "${perl}" Makefile.PL INSTALLDIRS=site && make && make install
+    else
+      "${perl}" Build.PL --installdirs site && "${perl}" Build && "${perl}" Build install
+    fi) \
     > "${work}/module.log" 2>&1 < /dev/null || { echo "failed: ${module}" >&2; tail -40 "${work}/module.log" >&2; exit 1; }
   for file in LICENSE LICENCE COPYING README README.md; do
     if [[ -f "${source}/${file}" ]]; then cp "${source}/${file}" "${licenses}/${module//::/-}-${file}"; fi
@@ -70,6 +91,9 @@ cat > "${output}/imapsync" <<'LAUNCHER'
 # Runs the bundled imapsync with the bundled Perl only.
 directory=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
 unset PERL5LIB PERL5OPT PERL5DB PERLLIB
+# imapsync asks the system for memory and processor counts through these tools.
+PATH="${PATH:-/usr/bin:/bin}:/usr/sbin:/sbin"
+export PATH
 exec "$directory/perl/bin/perl" "$directory/imapsync.pl" "$@"
 LAUNCHER
 chmod 755 "${output}/imapsync"

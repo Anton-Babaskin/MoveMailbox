@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 /bin/
 /dist/
+/engine/
 /mailbox-migrator
 /mailbox-migrator.exe
 /movemailbox

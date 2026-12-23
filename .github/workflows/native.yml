@@ -1,0 +1,65 @@
+name: Native packages
+# Builds the program with its engine on every supported system and moves mail
+# between two disposable local mailboxes. Publishes nothing.
+on:
+  pull_request:
+    paths: ['.github/workflows/native.yml', 'scripts/build-engine.sh', 'scripts/engine.lock', 'internal/**', 'cmd/**', 'go.mod', 'go.sum']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: "1.27.5"
+  GOTOOLCHAIN: local
+
+jobs:
+  transfer:
+    name: Real transfer ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: windows-amd64, os: windows-2025 }
+          - { target: darwin-arm64, os: macos-15 }
+          - { target: darwin-amd64, os: macos-15-intel }
+          # Built against an old C library so the engine also runs on older systems.
+          - { target: linux-amd64, os: ubuntu-24.04, image: 'quay.io/pypa/manylinux_2_28_x86_64@sha256:70ef1f19865cfe172f19bc340a8937d119f29a00822803ae3f1880a6e5ae4de7' }
+          - { target: linux-arm64, os: ubuntu-24.04-arm, image: 'quay.io/pypa/manylinux_2_28_aarch64@sha256:1f465d74b21124b939ef162897c89b92d97d287e3e82480618edd5a9ae5126a6' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Build the engine
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          mkdir package
+          if [[ -n "${IMAGE}" ]]; then
+            docker run --rm --volume "${PWD}:/src" --workdir /src --env HOST_USER="$(id -u):$(id -g)" "${IMAGE}" \
+              bash -c 'scripts/build-engine.sh package/engine && chown -R "${HOST_USER}" package'
+          else
+            scripts/build-engine.sh package/engine
+          fi
+      - name: Build the program
+        run: CGO_ENABLED=0 go build -trimpath -o "package/movemailbox${{ runner.os == 'Windows' && '.exe' || '' }}" ./cmd/mailbox-migrator
+      - name: Check the engine on a bare old Linux system
+        if: runner.os == 'Linux'
+        run: docker run --rm --network none --volume "${PWD}/package:/app:ro" debian:11-slim /app/engine/imapsync --version
+      - name: Move mail between disposable local mailboxes
+        run: |
+          directory="${RUNNER_TEMP}/Пакет с пробелом"
+          mv package "${directory}"
+          binary="${directory}/movemailbox"
+          if [[ "${RUNNER_OS}" == Windows ]]; then binary="$(cygpath -w "${directory}/movemailbox.exe")"; fi
+          MOVEMAILBOX_ACCEPTANCE_BINARY="${binary}" go test -count=1 -v -timeout 15m ./internal/acceptance

@@ -39,28 +39,45 @@ func (e ImapsyncEngine) Available() bool {
 	return err == nil && imapsyncChecks.usable(binary, time.Now)
 }
 
+// resolveBinary prefers the engine shipped with the application. Another copy in
+// PATH may be older or broken; an explicit path always wins over both.
 func (e ImapsyncEngine) resolveBinary() (string, error) {
 	name := e.binary()
+	if filepath.Base(name) != name {
+		if resolved, err := exec.LookPath(name); err == nil {
+			return resolved, nil
+		}
+		return "", fmt.Errorf("исполняемый файл %q не найден", name)
+	}
+	executable, executableErr := os.Executable()
+	if executableErr == nil {
+		if bundled := existingProgram(filepath.Join(filepath.Dir(executable), "engine"), name); bundled != "" {
+			return bundled, nil
+		}
+	}
 	if resolved, err := exec.LookPath(name); err == nil {
 		return resolved, nil
 	}
-
-	if filepath.Base(name) == name {
-		if executable, err := os.Executable(); err == nil {
-			candidates := []string{name}
-			if runtime.GOOS == "windows" && filepath.Ext(name) == "" {
-				candidates = append(candidates, name+".exe")
-			}
-			for _, candidateName := range candidates {
-				candidate := filepath.Join(filepath.Dir(executable), candidateName)
-				if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-					return candidate, nil
-				}
-			}
+	if executableErr == nil {
+		if adjacent := existingProgram(filepath.Dir(executable), name); adjacent != "" {
+			return adjacent, nil
 		}
 	}
-
 	return "", fmt.Errorf("исполняемый файл %q не найден", name)
+}
+
+func existingProgram(directory, name string) string {
+	candidates := []string{name}
+	if runtime.GOOS == "windows" && filepath.Ext(name) == "" {
+		candidates = []string{name + ".exe", name}
+	}
+	for _, candidate := range candidates {
+		path := filepath.Join(directory, candidate)
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			return path
+		}
+	}
+	return ""
 }
 
 func (e ImapsyncEngine) TestConnection(ctx context.Context, endpoint Endpoint, emit func(Event)) error {
