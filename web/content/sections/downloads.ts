@@ -1,6 +1,13 @@
 /** Копия секции скачивания. Один файл на секцию — три языка рядом. */
 export const downloads = {
   ru: {
+    firstTitle: 'Первый запуск',
+    firstText: 'Распакуйте архив целиком и запустите программу двойным щелчком: её страница откроется в браузере. У программы пока нет платной подписи, поэтому система один раз переспросит.',
+    first: [
+      ['Windows', 'Нажмите «Подробнее», затем «Выполнить в любом случае».'],
+      ['macOS', 'Нажмите «Готово», откройте «Системные настройки» → «Конфиденциальность и безопасность» и внизу нажмите «Всё равно открыть».'],
+      ['Linux', 'Щёлкните файл movemailbox правой кнопкой и выберите запуск программы или выполните ./movemailbox в терминале.'],
+    ],
     eyebrow: 'Скачать MoveMailbox',
     h2a: 'Выберите ',
     h2b: 'свою систему.',
@@ -27,6 +34,13 @@ export const downloads = {
     docker: 'Нужен свой сервер? Есть Docker-сборка',
   },
   en: {
+    firstTitle: 'First start',
+    firstText: 'Unpack the whole archive and double-click the program: its page opens in your browser. The program has no paid signature yet, so your system asks once.',
+    first: [
+      ['Windows', 'Choose “More info”, then “Run anyway”.'],
+      ['macOS', 'Click “Done”, open System Settings → Privacy & Security and click “Open Anyway” near the bottom.'],
+      ['Linux', 'Right-click the movemailbox file and choose to run it as a program, or run ./movemailbox in a terminal.'],
+    ],
     eyebrow: 'Download MoveMailbox',
     h2a: 'Choose ',
     h2b: 'your system.',
@@ -53,6 +67,13 @@ export const downloads = {
     docker: 'Need your own server? There is a Docker build',
   },
   uk: {
+    firstTitle: 'Перший запуск',
+    firstText: 'Розпакуйте архів повністю й запустіть програму подвійним клацанням: її сторінка відкриється в браузері. У програми поки немає платного підпису, тому система один раз перепитає.',
+    first: [
+      ['Windows', 'Натисніть «Докладніше», потім «Усе одно запустити».'],
+      ['macOS', 'Натисніть «Готово», відкрийте «Системні параметри» → «Приватність і безпека» та внизу натисніть «Усе одно відкрити».'],
+      ['Linux', 'Клацніть файл movemailbox правою кнопкою та виберіть запуск програми або виконайте ./movemailbox у терміналі.'],
+    ],
     eyebrow: 'Завантажити MoveMailbox',
     h2a: 'Оберіть ',
     h2b: 'свою систему.',

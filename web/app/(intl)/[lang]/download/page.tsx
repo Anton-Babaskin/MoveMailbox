@@ -3,6 +3,7 @@ import { PageSchema } from '@/components/page-schema';
 import { Modes } from '@/components/sections/modes';
 import { DesktopApp } from '@/components/sections/desktop-app';
 import { Downloads } from '@/components/sections/downloads';
+import { Support } from '@/components/sections/support';
 import { FinalCta } from '@/components/sections/final-cta';
 import { pages } from '@/content/pages';
 import { buildMetadata } from '@/lib/seo';
@@ -41,6 +42,7 @@ export default async function Page({
       <Downloads lang={l} pageTitle />
       <DesktopApp lang={l} />
       <Modes lang={l} />
+      <Support lang={l} />
       <FinalCta lang={l} />
     </main>
   );

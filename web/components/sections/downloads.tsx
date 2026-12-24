@@ -35,6 +35,13 @@ export function Downloads({ lang, pageTitle = false }: { lang: Lang; pageTitle?:
         ))}
       </ul>
       <p className="note">{t.macHelp}</p>
+      <div className="dl-first">
+        <h3>{t.firstTitle}</h3>
+        <p>{t.firstText}</p>
+        <dl>
+          {t.first.map(([system, steps]) => (<div key={system}><dt>{system}</dt><dd>{steps}</dd></div>))}
+        </dl>
+      </div>
       <details className="dl-sums">
         <summary>{t.version.replace('{v}', tag.replace(/^v/, ''))} · {t.checksum}</summary>
         <dl>

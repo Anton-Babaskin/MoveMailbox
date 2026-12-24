@@ -1134,6 +1134,21 @@ html{scrollbar-color:color-mix(in srgb,var(--acc) 55%,var(--line)) transparent;s
 .dl-act svg{width:17px;height:17px}
 .dl-act small{grid-column:1/-1;text-align:right}
 .dl .note{padding:0}
+.dl-first{margin:22px 0;padding:20px 22px;border:1px solid var(--line);border-radius:16px;background:var(--acc-soft)}
+.dl-first h3{margin:0 0 6px;font-size:1.05rem}
+.dl-first p{margin:0;color:var(--ink-2);line-height:1.6}
+.dl-first dl{margin:14px 0 0;display:grid;gap:10px}
+.dl-first dl>div{display:grid;grid-template-columns:90px 1fr;gap:12px}
+.dl-first dt{font-weight:700}
+.dl-first dd{margin:0;color:var(--ink-2);line-height:1.55}
+@media(max-width:560px){.dl-first dl>div{grid-template-columns:1fr;gap:2px}}
+.support{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;padding-block:20px 50px}
+.support-card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:28px;border:1px solid var(--line);
+  border-radius:20px;background:var(--surf)}
+.support-card h2{margin:0;font-size:1.4rem}
+.support-card p{margin:0;color:var(--ink-2);line-height:1.65;max-width:62ch}
+.support-card .btn{margin-top:auto}
+.support-card small{color:var(--ink-3)}
 .dl-sums{margin:14px 0;font-size:.86rem;color:var(--ink-2)}
 .dl-sums summary{cursor:pointer}
 .dl-sums dl>div{margin-top:10px}
