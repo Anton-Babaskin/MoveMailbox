@@ -21,7 +21,7 @@ export const faqShort = {
     colA: [
       {
         q: 'Что происходит с моим паролем?',
-        a: 'Соединение защищено HTTPS. Перед постановкой задания в очередь учётные данные шифруются для воркера: открытый пароль не сохраняется, временно хранится зашифрованный пакет. Расшифровка — в памяти воркера на время переноса. В self-hosted пароль передаётся вашим почтовым серверам без инфраструктуры MoveMailbox.',
+        a: 'Остаётся на вашем компьютере, в памяти программы, пока идёт перенос. Он отправляется только вашим почтовым серверам и не записывается ни в историю, ни в журнал.',
       },
       {
         q: 'Удаляется ли старая почта?',
@@ -30,8 +30,8 @@ export const faqShort = {
     ],
     colB: [
       {
-        q: 'Что означает «до 5 ГБ бесплатно»?',
-        a: 'Бесплатно переносится один целый ящик, измеренный в 5 ГБ или меньше. Мы не копируем первые 5 ГБ большого ящика и не останавливаемся на полпути — объём известен до запуска.',
+        q: 'Сколько это стоит?',
+        a: 'Программа бесплатна, без лимита на объём и число писем. Регистрация не нужна.',
       },
       {
         q: 'Что делать, если перенос оборвался?',
@@ -46,7 +46,7 @@ export const faqShort = {
     colA: [
       {
         q: 'What happens to my password?',
-        a: 'The connection runs over HTTPS. Before a job is queued, the credentials are encrypted for the worker: the plain password is never stored, only an encrypted package is kept for a while. It is decrypted in the worker’s memory for the duration of the transfer. With self-hosted, the password goes to your own mail servers and no MoveMailbox infrastructure is involved.',
+        a: 'It stays on your computer, in the program’s memory, while the transfer runs. It goes only to your mail servers and is not written to history or logs.',
       },
       {
         q: 'Does the old mail get deleted?',
@@ -55,8 +55,8 @@ export const faqShort = {
     ],
     colB: [
       {
-        q: 'What does “up to 5 GB free” mean?',
-        a: 'One whole mailbox that measures 5 GB or less moves for free. We do not copy the first 5 GB of a large mailbox and stop halfway — the size is known before the run starts.',
+        q: 'How much does it cost?',
+        a: 'The program is free, with no cap on size or message count. No account is needed.',
       },
       {
         q: 'What if the transfer breaks off?',
@@ -71,7 +71,7 @@ export const faqShort = {
     colA: [
       {
         q: 'Що відбувається з моїм паролем?',
-        a: 'З’єднання захищене HTTPS. Перед постановкою завдання в чергу облікові дані шифруються для воркера: відкритий пароль не зберігається, тимчасово лежить зашифрований пакет. Розшифрування — у пам’яті воркера на час перенесення. У self-hosted пароль передається вашим поштовим серверам без інфраструктури MoveMailbox.',
+        a: 'Лишається на вашому комп’ютері, у пам’яті програми, доки триває перенесення. Він надсилається лише вашим поштовим серверам і не записується ні в історію, ні в журнал.',
       },
       {
         q: 'Чи видаляється стара пошта?',
@@ -80,8 +80,8 @@ export const faqShort = {
     ],
     colB: [
       {
-        q: 'Що означає «до 5 ГБ безкоштовно»?',
-        a: 'Безкоштовно переноситься одна ціла скринька, заміряна в 5 ГБ або менше. Ми не копіюємо перші 5 ГБ великої скриньки і не спиняємося на півдорозі — обсяг відомий до запуску.',
+        q: 'Скільки це коштує?',
+        a: 'Програма безкоштовна, без ліміту на обсяг і кількість листів. Реєстрація не потрібна.',
       },
       {
         q: 'Що робити, якщо перенесення обірвалося?',

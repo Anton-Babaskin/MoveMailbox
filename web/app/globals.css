@@ -1133,6 +1133,7 @@ html{scrollbar-color:color-mix(in srgb,var(--acc) 55%,var(--line)) transparent;s
 .dl-act{display:grid;grid-template-columns:auto auto;column-gap:7px;align-items:center;color:var(--acc);font-weight:700}
 .dl-act svg{width:17px;height:17px}
 .dl-act small{grid-column:1/-1;text-align:right}
+.dl .note{padding:0}
 .dl-sums{margin:14px 0;font-size:.86rem;color:var(--ink-2)}
 .dl-sums summary{cursor:pointer}
 .dl-sums dl>div{margin-top:10px}

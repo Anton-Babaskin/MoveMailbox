@@ -44,6 +44,8 @@ jobs:
         working-directory: web
       - run: npm run check
         working-directory: web
+        env:
+          NEXT_PUBLIC_STATIC_SITE: '1'
       - run: npm audit --omit=dev --audit-level=high
         working-directory: web
       # Список для IndexNow считается здесь, пока на сайте ещё старая карта:
