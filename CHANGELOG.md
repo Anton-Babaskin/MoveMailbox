@@ -5,6 +5,11 @@ Preview tags are immutable and are not silently promoted to stable.
 
 ## Unreleased
 
+- Local launch never opens a running demo for a real migration or the reverse, and
+  refuses an unknown mode. imapsync is checked for presence and version (2.314 or
+  newer) before the browser opens, and health reports the engine as available only
+  after such a check. One history file is used by one running copy: a second
+  start waits for it and opens it. Demo history uses its own database file.
 - Website fonts are stored in the repository, so website and Docker builds no
   longer download them from Google. The font files themselves are unchanged.
 - Password redaction joins overlapping matches, including a password that overlaps

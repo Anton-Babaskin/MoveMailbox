@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Anton-Babaskin/MoveMailbox/internal/credentials"
+	"github.com/Anton-Babaskin/MoveMailbox/internal/filelock"
 	"github.com/Anton-Babaskin/MoveMailbox/internal/migrator"
 	_ "modernc.org/sqlite"
 )
@@ -64,7 +65,7 @@ func openServiceStore(path string) (*serviceStore, error) {
 	if err := os.MkdirAll(filepath.Dir(absolute), 0o700); err != nil {
 		return nil, fmt.Errorf("create worker service database directory: %w", err)
 	}
-	lock, err := lockServiceFile(absolute + ".lock")
+	lock, err := filelock.Acquire(absolute + ".lock")
 	if err != nil {
 		return nil, fmt.Errorf("worker database already in use or cannot be locked: %w", err)
 	}

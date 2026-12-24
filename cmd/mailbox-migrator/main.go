@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -24,6 +23,7 @@ import (
 
 	"github.com/Anton-Babaskin/MoveMailbox/internal/api"
 	"github.com/Anton-Babaskin/MoveMailbox/internal/credentials"
+	"github.com/Anton-Babaskin/MoveMailbox/internal/filelock"
 	"github.com/Anton-Babaskin/MoveMailbox/internal/jobs"
 	"github.com/Anton-Babaskin/MoveMailbox/internal/migrator"
 	"github.com/Anton-Babaskin/MoveMailbox/internal/worker"
@@ -55,7 +55,7 @@ func main() {
 	maxConcurrent := flag.Int("max-concurrent", envInt("MOVEMAILBOX_MAX_CONCURRENT", envInt("MM_MAX_CONCURRENT", 2)), "maximum number of concurrent migrations")
 	maxJobs := flag.Int("max-jobs", envInt("MOVEMAILBOX_MAX_JOBS", 256), "maximum number of queued and retained migration jobs")
 	historyTTL := flag.Duration("history-ttl", envDuration("MOVEMAILBOX_HISTORY_TTL", 24*time.Hour), "how long completed job history is retained")
-	databasePath := flag.String("database", env("MOVEMAILBOX_DATABASE", defaultDatabasePath()), "SQLite history path, or 'off' to keep history in memory")
+	databasePath := flag.String("database", env("MOVEMAILBOX_DATABASE", ""), "SQLite history path, or 'off' to keep history in memory (default: per-user application directory, separate for demo)")
 	allowedHostsFlag := flag.String("allowed-hosts", env("MOVEMAILBOX_ALLOWED_HOSTS", ""), "comma-separated additional HTTP Host values allowed by the local API")
 	publicMode := flag.Bool("public", envBool("MOVEMAILBOX_PUBLIC_MODE", false), "enable protected guest sessions for deployment behind HTTPS")
 	maxActivePerSession := flag.Int("max-active-per-session", envInt("MOVEMAILBOX_MAX_ACTIVE_PER_SESSION", 1), "maximum active migrations for one guest session in public mode")
@@ -89,15 +89,70 @@ func main() {
 	if *demo {
 		engine = migrator.DemoEngine{}
 	}
-	listener, publicURL, reused, err := acquireListener(*address, *openBrowser)
+	if strings.TrimSpace(*databasePath) == "" {
+		*databasePath = defaultDatabasePath(*demo)
+	}
+	// A public instance is never the local application a user meant to open.
+	reuseEngine := ""
+	if !*publicMode {
+		reuseEngine = engine.Name()
+	}
+	openExisting := func(url string) {
+		log.Printf("%s уже запущен: %s", api.ProductName, url)
+		if err := openURL(url); err != nil {
+			log.Printf("не удалось открыть браузер автоматически: %v", err)
+		}
+	}
+	// One history file belongs to one local process, whatever port it uses. The
+	// claim comes first, so a second start waits for the first one to be ready.
+	var claim *historyClaim
+	if !*publicMode && !strings.EqualFold(strings.TrimSpace(*databasePath), "off") {
+		var err error
+		claim, err = claimHistory(*databasePath)
+		if errors.Is(err, filelock.ErrLocked) {
+			if !*openBrowser {
+				log.Fatalf("не удалось запустить %s: файл истории уже использует другая запущенная копия", api.ProductName)
+			}
+			log.Printf("%s уже запускается или работает, ждём готовности", api.ProductName)
+			url, err := waitForOwner(*databasePath, reuseEngine, ownerStartupTimeout)
+			if err != nil {
+				log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
+			}
+			openExisting(url)
+			return
+		}
+		if err != nil {
+			log.Fatalf("не удалось занять файл истории: %v", err)
+		}
+		defer claim.release()
+	}
+	// Explain a running copy in another mode before anything about this one.
+	if *openBrowser && isLoopbackAddress(*address) {
+		url := "http://" + browserAddress(*address)
+		if instance, found := findInstance(url); found {
+			if err := reusable(instance, url, reuseEngine); err != nil {
+				log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
+			}
+			openExisting(url)
+			return
+		}
+	}
+	if !*publicMode && !*demo {
+		if err := checkImapsync(migrator.ImapsyncEngine{Binary: *imapsyncBinary}); err != nil {
+			// The browser user must learn this before typing mailbox passwords.
+			// A server started without a browser keeps its health endpoint.
+			if *openBrowser {
+				log.Fatal(err)
+			}
+			log.Print(err)
+		}
+	}
+	listener, publicURL, reused, err := acquireListener(*address, *openBrowser, reuseEngine)
 	if err != nil {
 		log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
 	}
 	if reused {
-		log.Printf("%s уже запущен: %s", api.ProductName, publicURL)
-		if err := openURL(publicURL); err != nil {
-			log.Printf("не удалось открыть браузер автоматически: %v", err)
-		}
+		openExisting(publicURL)
 		return
 	}
 	defer listener.Close()
@@ -185,6 +240,7 @@ func main() {
 		}
 		serveError <- err
 	}()
+	claim.announce(publicURL)
 	log.Printf("%s запущен: %s (engine=%s)", api.ProductName, publicURL, engine.Name())
 	if *publicMode {
 		log.Printf("Публичный режим: гостевые сессии и защищённый worker включены")
@@ -404,7 +460,31 @@ func runWorker(arguments []string) int {
 	return 0
 }
 
-func acquireListener(address string, interactive bool) (net.Listener, string, bool, error) {
+func checkImapsync(engine migrator.ImapsyncEngine) error {
+	log.Printf("Проверяем imapsync…")
+	// The Windows build unpacks itself on the first start, which can be slow.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	version, err := engine.CheckVersion(ctx)
+	if err != nil {
+		return fmt.Errorf("настоящий перенос недоступен: %w\n%s", err, imapsyncHelp(runtime.GOOS))
+	}
+	log.Printf("Найден imapsync %s", version)
+	return nil
+}
+
+func imapsyncHelp(goos string) string {
+	install := "Установите imapsync по инструкции для вашей системы: https://imapsync.lamiral.info/#install"
+	switch goos {
+	case "windows":
+		install = "Скачайте ZIP для Windows с https://imapsync.lamiral.info/dist/ и положите imapsync.exe рядом с movemailbox.exe."
+	case "darwin":
+		install = "Установите imapsync через Homebrew (https://brew.sh): brew install imapsync"
+	}
+	return install + "\nПосле установки запустите MoveMailbox снова. Посмотреть интерфейс без переноса почты: запуск с параметром --demo."
+}
+
+func acquireListener(address string, interactive bool, engineName string) (net.Listener, string, bool, error) {
 	listener, err := net.Listen("tcp", address)
 	if err == nil {
 		return listener, "http://" + browserAddress(listener.Addr().String()), false, nil
@@ -414,7 +494,10 @@ func acquireListener(address string, interactive bool) (net.Listener, string, bo
 	}
 
 	requestedURL := "http://" + browserAddress(address)
-	if isExistingInstance(requestedURL) {
+	if instance, found := findInstance(requestedURL); found {
+		if err := reusable(instance, requestedURL, engineName); err != nil {
+			return nil, requestedURL, false, err
+		}
 		return nil, requestedURL, true, nil
 	}
 
@@ -439,27 +522,6 @@ func isLoopbackAddress(address string) bool {
 	return net.ParseIP(host).IsLoopback()
 }
 
-func isExistingInstance(baseURL string) bool {
-	client := &http.Client{Timeout: 1200 * time.Millisecond}
-	response, err := client.Get(strings.TrimRight(baseURL, "/") + "/api/health")
-	if err != nil {
-		return false
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return false
-	}
-	var health struct {
-		Product string `json:"product"`
-		Status  string `json:"status"`
-	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, 16*1024)).Decode(&health); err != nil {
-		return false
-	}
-	knownProduct := health.Product == api.ProductID || health.Product == api.LegacyProductID
-	return knownProduct && health.Status == "ok"
-}
-
 func setupLogging() *os.File {
 	if runtime.GOOS != "windows" {
 		return nil
@@ -476,14 +538,19 @@ func setupLogging() *os.File {
 	return file
 }
 
-func defaultDatabasePath() string {
+// Demo jobs are simulated, so they must not appear in the history of real ones.
+func defaultDatabasePath(demo bool) string {
+	name := "movemailbox.db"
+	if demo {
+		name = "movemailbox-demo.db"
+	}
 	if configDirectory, err := os.UserConfigDir(); err == nil {
-		return filepath.Join(configDirectory, "MoveMailbox", "movemailbox.db")
+		return filepath.Join(configDirectory, "MoveMailbox", name)
 	}
 	if executable, err := os.Executable(); err == nil {
-		return filepath.Join(filepath.Dir(executable), "movemailbox.db")
+		return filepath.Join(filepath.Dir(executable), name)
 	}
-	return "movemailbox.db"
+	return name
 }
 
 func env(name, fallback string) string {

@@ -1,5 +1,21 @@
 # Engineering handoff — 2026-12-22
 
+## Local release: safe launch (2026-12-23)
+
+- Owner priority: finish the local version on every OS, before the hosted service.
+  Three PRs: safe launch (this one), visible demo marking, native package and real
+  transfer acceptance. No tag or release without authorization for that version.
+- `--open` reuses a running instance only when its health reports the same engine
+  and in-process execution; otherwise it exits without starting a second copy.
+- `CheckVersion` runs `imapsync --version` with no server or credentials. 2.314 is
+  the oldest release exercised here; Docker still pins 2.319.
+- Tests start the built program and prove both refusals. The upstream standalone
+  macOS binary does not start on macOS 27 (missing Perl 5.30), so macOS
+  instructions use Homebrew.
+- A second real copy on another port still shares the history file; not solved here.
+- Next two steps: (1) demo marking before data entry and in results; (2) acceptance
+  of all five archives, including a real local transfer. Nothing was released.
+
 ## Self-hosted website fonts (2026-12-22)
 
 - CI builds failed repeatedly in `next/font/google`: Google sometimes returns font
