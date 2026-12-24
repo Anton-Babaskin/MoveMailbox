@@ -62,8 +62,7 @@ native version. Reference [pilot evidence](PILOT.md) and the latest
 
 ## Before a stable/public launch
 
-- Owner chooses the project distribution license; unsigned artifact warnings
-  remain explicit.
+- Unsigned artifact warnings remain explicit.
 - Native real-migration acceptance passes on every advertised platform.
 - Configure automatic HTTPS renewal and verify it; a manual DNS certificate is
   not unattended renewal. Confirm operational alerts have an owner.

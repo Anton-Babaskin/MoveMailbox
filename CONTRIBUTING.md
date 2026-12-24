@@ -5,9 +5,8 @@ This is a preview with real mailbox access: correctness matters more than featur
 
 ## Before you start
 
-- Read [licensing status](docs/LICENSING.md). The owner has not yet selected a
-  project license; discuss reuse and contribution terms before submitting code.
-  This guide does not grant a license or impose a contributor license agreement.
+- Read [licensing](docs/LICENSING.md). MoveMailbox is free to use but not open source;
+  discuss contribution terms with the owner before submitting code.
 - Open a feature request before a large change. A bug report or a reproducible
   failing test is welcome; English and Russian are both fine.
 - See [security reporting](SECURITY.md) for vulnerabilities. Never report

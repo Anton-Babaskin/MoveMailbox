@@ -14,7 +14,7 @@ An IMAP migration tool with a browser UI, a local client and a separate hosted w
 [![Preview](https://img.shields.io/github/v/release/Anton-Babaskin/MoveMailbox?include_prereleases&label=preview&color=087f66)](https://github.com/Anton-Babaskin/MoveMailbox/releases)
 [![Go toolchain](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Engine](https://img.shields.io/badge/powered_by-imapsync-087f66)](https://imapsync.lamiral.info/)
-[![License status](https://img.shields.io/badge/license-pending_owner_choice-8b6508)](docs/LICENSING.md)
+[![License](https://img.shields.io/badge/license-free_to_use-087f66)](LICENSE)
 
 </div>
 
@@ -175,9 +175,9 @@ not a public issue. Never attach passwords, cookies, tokens or message content.
 
 ### License & credits
 
-The owner has **not yet selected a license for MoveMailbox**. Public source is
-not automatically open-source permission. Read [licensing status](docs/LICENSING.md)
-before reusing or redistributing code.
+MoveMailbox is **free to use**, at home and at work, under the [MoveMailbox License](LICENSE).
+It is not open source: selling it, sharing changed versions or offering it as a paid online
+service needs the owner's permission. See the [summary](docs/LICENSING.md).
 
 imapsync is a separate project by **Gilles Lamiral**, under its own
 [NO LIMIT PUBLIC LICENSE](https://imapsync.lamiral.info/LICENSE).

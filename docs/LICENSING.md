@@ -2,22 +2,17 @@
 
 ## MoveMailbox
 
-No `LICENSE` file has been selected for the MoveMailbox source code yet. Until
-the copyright holder makes that choice, a public GitHub repository should not
-be interpreted as permission to copy, modify, redistribute or sell the
-MoveMailbox code.
+MoveMailbox is free to use, including at work, under the [MoveMailbox License](../LICENSE)
+([Russian translation](LICENSE.ru.md)). It is not an open-source license: the copyright
+holder keeps exclusive rights. In short:
 
-Before a general public or commercial binary/container release, the owner must
-choose and publish a project licensing model, for example:
+- use it for free, also to move mail for paying clients;
+- share released archives unchanged and free of charge;
+- ask before selling it, sharing changed versions, rebranding it or offering it as a paid
+  online service.
 
-- a recognized open-source license;
-- a proprietary/source-available license with explicit evaluation terms; or
-- separate community and commercial licenses.
-
-That choice affects outside contributions, hosted and desktop distribution,
-trademark policy and third-party notice requirements. It is intentionally not
-made by this technical patch and should be reviewed with qualified counsel for
-the intended countries and business model.
+The license text decides, not this summary. Earlier previews were released without a
+license file.
 
 ## imapsync
 

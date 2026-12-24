@@ -1,0 +1,59 @@
+MoveMailbox License, version 1.0
+
+Copyright (c) 2026 Anton Babaskin. All rights reserved except as granted below.
+
+"Software" means MoveMailbox: its programs, source code, documentation and
+artwork in the version that comes with this file. "You" means the person or
+organization using it. By using, copying or sharing the Software you accept
+these terms.
+
+1. What you may do, free of charge
+
+   a) Use the Software for any lawful purpose, private or commercial, on any
+      number of computers.
+   b) Use it to move mail for your clients or your employer and be paid for that
+      work, as long as you operate the Software yourself and do not sell the
+      Software or access to it.
+   c) Read the source code, build it, and change it for your own internal use.
+   d) Share complete and unmodified copies of the released archives, with this
+      file and all notices, without charging for them.
+
+2. What needs prior written permission from the copyright holder
+
+   a) Selling, renting or sublicensing the Software, or charging for copies.
+   b) Sharing or publishing changed versions, or products that contain the
+      Software or parts of it.
+   c) Offering the Software to others as a paid hosted or online service.
+   d) Publishing it under another name, or using the MoveMailbox name or logo in
+      a way that suggests it is your product or that it endorses you.
+   e) Removing or changing copyright notices or this file.
+
+   To ask for permission write to admin@movemailbox.com.
+
+3. Third-party components
+
+   The Software comes with components of other authors, including imapsync, Perl
+   and OpenSSL. They stay under their own licenses, listed in
+   THIRD_PARTY_NOTICES.md and in the "licenses" folders of the archives. Nothing
+   here limits the rights those licenses give you.
+
+4. Ownership and termination
+
+   The Software is licensed, not sold. All rights not granted here stay with the
+   copyright holder. These permissions end if you break these terms; they
+   return when you correct the breach within 30 days of learning about it.
+
+5. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NON-INFRINGEMENT. KEEP A BACKUP AND CHECK THE RESULT BEFORE DELETING ANY MAIL.
+
+6. Limitation of liability
+
+   TO THE EXTENT PERMITTED BY LAW, THE COPYRIGHT HOLDER IS NOT LIABLE FOR ANY
+   DAMAGE ARISING FROM THE SOFTWARE OR ITS USE, INCLUDING LOST MAIL OR OTHER
+   DATA, LOST PROFIT AND INTERRUPTED WORK, EVEN IF WARNED THAT IT IS POSSIBLE.
+   Rights that the law does not allow to be limited are not affected.
+
+The English text is the binding one. Translations are for convenience.

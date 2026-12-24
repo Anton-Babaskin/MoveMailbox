@@ -45,7 +45,7 @@ LABEL org.opencontainers.image.title="MoveMailbox" \
       org.opencontainers.image.description="Self-hosted IMAP mailbox migration interface" \
       org.opencontainers.image.source="https://github.com/Anton-Babaskin/MoveMailbox" \
       org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.licenses="NOASSERTION"
+      org.opencontainers.image.licenses="LicenseRef-MoveMailbox"
 
 USER root
 COPY --from=builder --chown=nobody:nogroup /out/movemailbox /usr/local/bin/movemailbox

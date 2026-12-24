@@ -65,7 +65,6 @@ security certifications. Brand names and upstream logos remain with their owners
 
 ## Release checklist
 
-- Resolve the MoveMailbox licensing choice in [docs/LICENSING.md](docs/LICENSING.md).
 - Review exact source, compiled modules and image contents, not only direct dependencies.
 - Include required upstream copyright/license texts with redistributed artifacts.
 - Revisit this inventory whenever dependency versions or packaging change.
