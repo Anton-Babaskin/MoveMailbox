@@ -8,40 +8,38 @@ Claude; this process builds that source without redesigning it.
 ## Immutable artifacts
 
 1. Start from a reviewed commit in `main` with successful CI for that exact SHA.
-2. `.github/workflows/release.yml` builds the API-enabled interface with the npm
-   lockfile, runs Go/race/vet/vulnerability and Python checks, then cross-builds
-   five native targets. Missing exported assets stop packaging.
-3. Each archive contains `BUILD-INFO.txt` (tag, full commit, target),
-   `BUILD-DEPENDENCIES.txt` (the executable's Go/module build information),
-   launch instructions, security and licensing information. A chosen `LICENSE`
-   is included if present; this process does not choose licensing for the owner.
-   Stable tags are blocked until an owner-approved `LICENSE` exists.
-4. Native Windows amd64 and Linux amd64 runners validate all five archives and
-   SHA-256 checksums, unpack only the intended executable into a temporary
-   directory, and start it on loopback with a fresh SQLite database. Tests cover
-   embedded RU/EN/UK pages and their assets/CSP, a demo job, history after restart
-   and absence of synthetic passwords in the resulting files. No browser or real
-   IMAP connection is opened.
-5. The existing independent API/worker recovery test also runs against the built
-   Linux executable. Publication depends on both native acceptance jobs, not
-   just successful compilation.
+2. `.github/workflows/release.yml` runs Go/race/vet/vulnerability and Python checks and
+   the API/worker crash drill, and calls `native.yml` for the archives.
+3. `native.yml` exports the interface once and builds each archive on its own system:
+   the engine from the inputs pinned in `scripts/engine.lock`, the program and the
+   package. The macOS bundle gets an ad-hoc seal, not an Apple identity.
+4. Each archive contains `README.txt` for people, and `docs/` with `BUILD-INFO.txt`
+   (tag, full commit, target), `BUILD-DEPENDENCIES.txt`, security and licensing
+   information and the licences of every compiled module. The engine has its own
+   `licenses/` and `SOURCES.txt`. Stable tags are blocked until `LICENSE` exists.
+5. Clean Windows x64, macOS Apple silicon and Intel, Linux x64 and ARM64 machines take
+   the archives that would be published, check all five and their SHA-256, and unpack
+   their own into a folder with a space and Cyrillic letters. There the program is
+   started like a double click, reports a ready engine and quits from its page. A
+   simulation must be refused.
+6. On each of them the unpacked program copies mail between two disposable in-memory
+   IMAP servers: contents, flags and dates, a repeat without duplicates, cancellation,
+   a killed program, recovery of history and no passwords in files.
+7. Publication depends on all of these jobs.
 
 The workflow's manual `candidate_tag` input validates and retains artifacts for
-seven days **without publishing a tag/release**. Push an approved `v*-rc.*` tag
-to publish a prerelease after the same gates. Do not overwrite an existing tag
-or publish failed/unverified artifacts. `scripts/build-release.sh` intentionally
-refuses an existing `dist` directory instead of deleting or mixing older output.
+seven days **without publishing a tag/release**. Push an approved tag to publish after
+the same gates. Do not overwrite an existing tag or publish failed/unverified artifacts.
+`scripts/build-release.sh` intentionally refuses an existing `dist` directory.
 
 ## What these checks do not prove
 
-- Linux arm64 and both macOS targets are compiled and archive-checked, not run
-  on those operating systems. Do not call them native acceptance-tested.
-- Demo launch on Windows is not a real Windows IMAP migration test. imapsync is
-  installed separately in native packages; only Docker bundles the pinned engine.
-- Checksums detect a difference from the published archive, not a publisher
-  signature. These artifacts are not signed/notarized.
-- The test fetches rendered pages and assets; it does not replace Claude's
-  browser/UI integration acceptance or prove that the public Pages site has API.
+- The archives are unsigned. CI does not see the warnings of SmartScreen and Gatekeeper:
+  check a real browser download by hand on Windows and macOS before a stable release.
+- The disposable servers use plain IMAP on loopback. TLS verification is tested
+  separately with the Docker engine, and real providers have their own quirks.
+- Checksums detect a difference from the published archive, not a publisher signature.
+- Start from a Linux file manager depends on the desktop and is not tested.
 
 ## Staging promotion
 
@@ -64,12 +62,10 @@ native version. Reference [pilot evidence](PILOT.md) and the latest
 
 ## Before a stable/public launch
 
-- Owner chooses the project distribution license; unsigned artifact warnings
-  and the imapsync installation requirement remain explicit.
-- Complete native real-migration acceptance for every advertised platform, or
-  label unverified platforms as previews.
+- Unsigned artifact warnings remain explicit.
+- Native real-migration acceptance passes on every advertised platform.
 - Configure automatic HTTPS renewal and verify it; a manual DNS certificate is
   not unattended renewal. Confirm operational alerts have an owner.
 - Finish the invited-user acceptance with the same-origin UI/API deployment.
   Account/payment access and broader provider coverage have their own gates in
-  the [roadmap](ROADMAP.md), not mandatory infrastructure for a local demo.
+  the [roadmap](ROADMAP.md), not mandatory infrastructure for the local program.

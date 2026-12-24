@@ -968,7 +968,9 @@ export function initWorkspace(
         if(free) free.hidden=true;
         if(link) link.hidden=true;
         if(keep) keep.textContent=T.keepLocal;
+        latestJob();
       }
+      var quit=$('#wsQuit'); if(quit) quit.hidden = h.canQuit !== true;
       if(!found.ready) modeNotice(local ? T.modeNoEngine : T.errUnavailable, true, true);
       else if(found.mode === 'simulated') modeNotice(T.modeSimulated, true, false);
       else modeNotice(local ? T.modeReal : '', false, false);
@@ -979,9 +981,39 @@ export function initWorkspace(
       setReady(false);
     }).then(function(){ if(again) again.disabled=false; });
   }
+  /* Программа работает без окна и переживает закрытую вкладку. Новая вкладка
+     обязана показать идущий перенос или итог последнего. */
+  var askedLatest = false;
+  function latestJob(){
+    if(askedLatest || saved) return;
+    askedLatest = true;
+    client.list().then(function(jobs){
+      if(jobId || running || !jobs.length) return;
+      push(T.localJob, 0);
+      renderView(jobs[0]);
+      if(running){ remember(jobs[0].id); observe(jobs[0].id); }
+    }).catch(function(e){ push(message(e), 2); });
+  }
+  function quitProgram(stopTransfers){
+    var button=$('#wsQuit'); button.disabled=true;
+    client.quit(stopTransfers).then(function(){
+      ONLINE=false; button.hidden=true;
+      if(disconnect){ disconnect(); disconnect=null; }
+      running=false; stopTicker(); setReady(false); offline();
+      modeNotice(T.quitDone, false, false);
+    }).catch(function(e){
+      button.disabled=false;
+      if(e && e.code === 'transfers.running' && !stopTransfers){
+        if(confirm(T.quitConfirm)) quitProgram(true);
+        return;
+      }
+      formError(message(e));
+    });
+  }
   if(ONLINE){
     setReady(false);
-    var again=$('#wsModeRetry');
+    var again=$('#wsModeRetry'), quit=$('#wsQuit');
+    if(quit) quit.addEventListener('click', function(){ quitProgram(false); });
     if(again) again.addEventListener('click', detectMode);
     detectMode();
   }

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Disposable demo-only API/worker hard-kill drill. Never contacts IMAP servers.
 
-Run with --binary /path/to/movemailbox or --image movemailbox:ci.
+Needs a test build: --binary from go build -tags simulation, or --image built with
+--build-arg GO_TAGS=simulation.
 Only generated processes/containers/volumes are removed by this test.
 """
 

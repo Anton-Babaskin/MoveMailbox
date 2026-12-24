@@ -5,9 +5,8 @@ This is a preview with real mailbox access: correctness matters more than featur
 
 ## Before you start
 
-- Read [licensing status](docs/LICENSING.md). The owner has not yet selected a
-  project license; discuss reuse and contribution terms before submitting code.
-  This guide does not grant a license or impose a contributor license agreement.
+- Read [licensing](docs/LICENSING.md). MoveMailbox is free to use but not open source;
+  discuss contribution terms with the owner before submitting code.
 - Open a feature request before a large change. A bug report or a reproducible
   failing test is welcome; English and Russian are both fine.
 - See [security reporting](SECURITY.md) for vulnerabilities. Never report
@@ -25,7 +24,7 @@ cd web
 npm ci --ignore-scripts
 npm run export
 cd ..
-go run ./cmd/mailbox-migrator --demo --open
+go run -tags simulation ./cmd/mailbox-migrator --demo --open
 go test ./...
 go vet ./...
 python3 scripts/check-docs.py
@@ -41,7 +40,7 @@ The UI build needs Node 24; Go-only unit tests can still use the checked-in
 See [release acceptance](docs/RELEASE-CHECKLIST.md) for candidate packaging.
 
 Do not use a real mailbox unless its owner explicitly authorizes the exact test.
-Start with demo fixtures. Destructive mirror requires separate test intent and
+Start with the simulated engine or the in-memory servers of `internal/acceptance`. Destructive mirror requires separate test intent and
 a disposable destination; generic permission to test is not permission to erase.
 
 ## PR checklist

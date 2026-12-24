@@ -50,7 +50,9 @@ jobs:
         run: go test -race ./...
 
       - name: Run go vet
-        run: go vet ./...
+        run: |
+          go vet ./...
+          go vet -tags simulation ./cmd/...
 
       - name: Test guest API client contract
         run: node --test sdk/guest-client.test.mjs web/lib/mirror-safety.test.mjs web/lib/engine-mode.test.mjs
@@ -137,6 +139,18 @@ jobs:
       - name: Build image
         run: docker build --build-arg VERSION="ci-${GITHUB_SHA}" --tag movemailbox:ci .
 
+      # The shipped image cannot simulate a transfer. Recovery drills use a test
+      # image with the simulated engine compiled in.
+      - name: Build test image with the simulated engine
+        run: docker build --build-arg VERSION="ci-${GITHUB_SHA}" --build-arg GO_TAGS=simulation --tag movemailbox:simulation .
+
+      - name: Verify that the shipped image has no simulation
+        shell: bash
+        run: |
+          set -euo pipefail
+          if output="$(docker run --rm movemailbox:ci --demo --open=false 2>&1)"; then exit 1; fi
+          grep -q -- '-demo' <<< "${output}"
+
       - name: Verify image metadata
         shell: bash
         run: |
@@ -148,7 +162,7 @@ jobs:
         run: docker build --target tls-test --progress=plain .
 
       - name: Verify independent API and worker hard-kill recovery
-        run: python3 scripts/smoke-remote-worker.py --image movemailbox:ci --rotation
+        run: python3 scripts/smoke-remote-worker.py --image movemailbox:simulation --rotation
 
       - name: Set up Go for pinned backup tools
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -156,22 +170,22 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: true
 
-      - name: Verify encrypted snapshot restore and post-restore demo migration
+      - name: Verify encrypted snapshot restore and post-restore simulated migration
         run: |
           GOBIN="${RUNNER_TEMP}/age-bin" go install filippo.io/age/cmd/age@v1.3.2 filippo.io/age/cmd/age-keygen@v1.3.2
-          sudo python3 scripts/smoke-backup-restore.py --image movemailbox:ci --encrypted --age "${RUNNER_TEMP}/age-bin/age" --age-keygen "${RUNNER_TEMP}/age-bin/age-keygen"
+          sudo python3 scripts/smoke-backup-restore.py --image movemailbox:simulation --encrypted --age "${RUNNER_TEMP}/age-bin/age" --age-keygen "${RUNNER_TEMP}/age-bin/age-keygen"
 
       - name: Verify worker ENOSPC admission and recovery in bounded tmpfs
-        run: sudo python3 scripts/smoke-worker-enospc.py --image movemailbox:ci
+        run: sudo python3 scripts/smoke-worker-enospc.py --image movemailbox:simulation
 
       - name: Verify active worker ENOSPC terminal recovery without replay
-        run: sudo python3 scripts/smoke-worker-enospc.py --image movemailbox:ci --active
+        run: sudo python3 scripts/smoke-worker-enospc.py --image movemailbox:simulation --active
 
       - name: Verify crash during pending terminal write across recovery policies
         run: |
-          sudo python3 scripts/smoke-worker-enospc.py --image movemailbox:ci --active --crash
-          sudo python3 scripts/smoke-worker-enospc.py --image movemailbox:ci --active --crash --resume-interrupted
-          sudo python3 scripts/smoke-worker-enospc.py --image movemailbox:ci --active --crash --resume-interrupted --strict-mirror
+          sudo python3 scripts/smoke-worker-enospc.py --image movemailbox:simulation --active --crash
+          sudo python3 scripts/smoke-worker-enospc.py --image movemailbox:simulation --active --crash --resume-interrupted
+          sudo python3 scripts/smoke-worker-enospc.py --image movemailbox:simulation --active --crash --resume-interrupted --strict-mirror
 
       - name: Run container health check with hardened settings
         shell: bash
@@ -187,11 +201,13 @@ jobs:
             --health-timeout=2s \
             --health-start-period=1s \
             --health-retries=10 \
-            movemailbox:ci --demo --open=false)"
+            movemailbox:ci)"
           trap 'docker rm --force "${container_id}" >/dev/null 2>&1 || true' EXIT
           for _ in $(seq 1 20); do
             status="$(docker inspect --format '{{.State.Health.Status}}' "${container_id}")"
             if [[ "${status}" == "healthy" ]]; then
+              # Healthy only means that it answers; ready means a working engine.
+              docker exec "${container_id}" wget --quiet --tries=1 --spider http://127.0.0.1:8080/api/ready
               exit 0
             fi
             if [[ "${status}" == "unhealthy" ]]; then

@@ -7,35 +7,37 @@ This inventory explains component boundaries. It is **not** a replacement for
 upstream license texts, a complete container software bill of materials, or a
 legal determination that every redistribution obligation has been satisfied.
 
-## Migration runtime
+## Migration runtime in the program archives
 
-**imapsync 2.319**, by Gilles Lamiral, is licensed separately under the
-[NO LIMIT PUBLIC LICENSE](https://imapsync.lamiral.info/LICENSE).
-The Dockerfile pins `gilleslamiral/imapsync:2.319` to digest
-`sha256:161336e1a6db587bc42ea1126cfc9b6afa67ea92b408ea4c4454f7f771561aa4`.
+`scripts/engine.lock` lists every input of the `engine/` folder with its address and
+SHA-256; the folder contains that list as `SOURCES.txt` and the texts in `licenses/`.
 
-- Native preview archives do not bundle imapsync.
-- The Docker image includes the upstream runtime and its dependencies.
-- Preserve upstream notices; review the exact image, Perl dependencies and OS
-  packages before redistribution. Do not treat the entire image as NLPL.
-
-## Direct Go dependencies
-
-Versions below match [go.mod](go.mod). Their license files were checked in the
-downloaded module sources for the repository documentation update.
-
-| Module | Version | License |
+| Component | Used in | License |
 | --- | --- | --- |
-| github.com/emersion/go-imap/v2 | v2.0.0-beta.8 | MIT |
-| modernc.org/sqlite | v1.58.0 | BSD-3-Clause |
+| [imapsync 2.314](https://imapsync.lamiral.info/), Gilles Lamiral | all archives; on Windows the author's standalone program | [NO LIMIT PUBLIC LICENSE](https://imapsync.lamiral.info/LICENSE) |
+| [Perl 5.44.0](https://www.perl.org/), [relocatable build](https://github.com/skaji/relocatable-perl) | macOS, Linux | Artistic License 1.0 or GPL 1+; distributed here under the Artistic License |
+| [OpenSSL 3.5.10](https://www.openssl.org/), linked into Net::SSLeay | macOS, Linux | Apache License 2.0 |
+| [Mozilla::CA](https://metacpan.org/dist/Mozilla-CA), certificate authority list | macOS, Linux | MPL 2.0 |
+| Other CPAN modules in `engine.lock` | macOS, Linux | Perl terms or the text in `licenses/` |
 
-Upstream: [go-imap](https://github.com/emersion/go-imap) and
-[modernc SQLite](https://modernc.org/sqlite).
+The Windows program also contains a Perl runtime, OpenSSL and modules, packed by the
+author of imapsync. Its exact list is not published with it.
 
-Transitive modules are pinned in go.mod/go.sum and have their own notices.
-This table is intentionally not a full transitive license inventory.
-Use `go list -m all` for the resolved graph and inspect each module's exact
-license before producing a distributable notice bundle.
+## Migration runtime in Docker
+
+**imapsync 2.319** is licensed under the same terms. The Dockerfile pins
+`gilleslamiral/imapsync:2.319` to digest
+`sha256:161336e1a6db587bc42ea1126cfc9b6afa67ea92b408ea4c4454f7f771561aa4`.
+The image includes the upstream runtime and its dependencies: review the exact image,
+Perl dependencies and OS packages before redistribution. Do not treat it as NLPL.
+
+## Go dependencies
+
+Versions are pinned in [go.mod](go.mod) and `go.sum`. Direct ones are
+[go-imap](https://github.com/emersion/go-imap) (MIT) and
+[modernc SQLite](https://modernc.org/sqlite) (BSD-3-Clause). Packaging copies the licence
+files of every module compiled into the program to `docs/licenses/` of the archive and
+fails if a module has none.
 
 ## Website fonts
 
@@ -63,7 +65,6 @@ security certifications. Brand names and upstream logos remain with their owners
 
 ## Release checklist
 
-- Resolve the MoveMailbox licensing choice in [docs/LICENSING.md](docs/LICENSING.md).
 - Review exact source, compiled modules and image contents, not only direct dependencies.
 - Include required upstream copyright/license texts with redistributed artifacts.
 - Revisit this inventory whenever dependency versions or packaging change.

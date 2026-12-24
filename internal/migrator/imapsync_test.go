@@ -172,6 +172,41 @@ func TestResolveImapsyncBinaryFromPath(t *testing.T) {
 	}
 }
 
+func TestResolveImapsyncBinaryPrefersBundledEngine(t *testing.T) {
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "imapsync"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	write := func(directory string) string {
+		t.Helper()
+		if err := os.MkdirAll(directory, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(directory, name)
+		if err := os.WriteFile(path, []byte("test binary"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	inPath, explicit := write(t.TempDir()), write(t.TempDir())
+	t.Setenv("PATH", filepath.Dir(inPath))
+	engine := filepath.Join(filepath.Dir(executable), "engine")
+	t.Cleanup(func() { _ = os.RemoveAll(engine) })
+	bundled := write(engine)
+	for configured, want := range map[string]string{"": bundled, "imapsync": bundled, explicit: explicit} {
+		if got, err := (ImapsyncEngine{Binary: configured}).resolveBinary(); err != nil || got != want {
+			t.Errorf("Binary %q resolved to %q, %v, want %q", configured, got, err, want)
+		}
+	}
+	if _, err := (ImapsyncEngine{Binary: filepath.Join(t.TempDir(), name)}).resolveBinary(); err == nil {
+		t.Error("a missing explicit program was silently replaced")
+	}
+}
+
 func TestUpdateResult(t *testing.T) {
 	result := Result{}
 	updateResult("Messages transferred : 42", &result)

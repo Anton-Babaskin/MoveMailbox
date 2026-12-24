@@ -41,7 +41,7 @@ func main() {
 		}
 	}
 	if err := validateEnvironment(false, os.Getenv); err != nil {
-		log.Fatal(err)
+		refuseStart(wantsBrowser(), err.Error())
 	}
 	logFile := setupLogging()
 	if logFile != nil {
@@ -50,12 +50,12 @@ func main() {
 
 	address := flag.String("addr", env("MOVEMAILBOX_ADDR", env("MM_ADDR", "127.0.0.1:8080")), "HTTP listen address")
 	imapsyncBinary := flag.String("imapsync", env("MOVEMAILBOX_IMAPSYNC_BIN", env("MM_IMAPSYNC_BIN", "imapsync")), "path to imapsync executable")
-	demo := flag.Bool("demo", envBool("MOVEMAILBOX_DEMO", envBool("MM_DEMO", false)), "use the built-in demo migration engine")
+	demo := simulationFlag(flag.CommandLine, envBool("MOVEMAILBOX_DEMO", envBool("MM_DEMO", false)))
 	openBrowser := flag.Bool("open", envBool("MOVEMAILBOX_OPEN_BROWSER", envBool("MM_OPEN_BROWSER", true)), "open the interface in the default browser")
 	maxConcurrent := flag.Int("max-concurrent", envInt("MOVEMAILBOX_MAX_CONCURRENT", envInt("MM_MAX_CONCURRENT", 2)), "maximum number of concurrent migrations")
 	maxJobs := flag.Int("max-jobs", envInt("MOVEMAILBOX_MAX_JOBS", 256), "maximum number of queued and retained migration jobs")
 	historyTTL := flag.Duration("history-ttl", envDuration("MOVEMAILBOX_HISTORY_TTL", 24*time.Hour), "how long completed job history is retained")
-	databasePath := flag.String("database", env("MOVEMAILBOX_DATABASE", ""), "SQLite history path, or 'off' to keep history in memory (default: per-user application directory, separate for demo)")
+	databasePath := flag.String("database", env("MOVEMAILBOX_DATABASE", ""), "SQLite history path, or 'off' to keep history in memory (default: per-user application directory)")
 	allowedHostsFlag := flag.String("allowed-hosts", env("MOVEMAILBOX_ALLOWED_HOSTS", ""), "comma-separated additional HTTP Host values allowed by the local API")
 	publicMode := flag.Bool("public", envBool("MOVEMAILBOX_PUBLIC_MODE", false), "enable protected guest sessions for deployment behind HTTPS")
 	maxActivePerSession := flag.Int("max-active-per-session", envInt("MOVEMAILBOX_MAX_ACTIVE_PER_SESSION", 1), "maximum active migrations for one guest session in public mode")
@@ -69,9 +69,10 @@ func main() {
 	workerToken := os.Getenv("MOVEMAILBOX_WORKER_TOKEN")
 	workerAllowHTTP := envBool("MOVEMAILBOX_WORKER_ALLOW_HTTP", false)
 	embeddedWorker := flag.Bool("embedded-worker", envBool("MOVEMAILBOX_EMBEDDED_WORKER", false), "allow the legacy child worker in public mode (development only)")
-	flag.Parse()
+	parseFlags()
+	fatalf := func(format string, values ...any) { refuseStart(*openBrowser, fmt.Sprintf(format, values...)) }
 	if os.Getenv("MOVEMAILBOX_WORKER_PRIVATE_KEY") != "" {
-		log.Fatal("private worker key must not be present in the API environment")
+		fatalf("private worker key must not be present in the API environment")
 	}
 	_ = os.Unsetenv("MOVEMAILBOX_WORKER_TOKEN")
 	apiConfig := api.Config{
@@ -82,13 +83,10 @@ func main() {
 		IPRequestsPerMinute:      *ipRate,
 	}
 	if err := apiConfig.Validate(); err != nil {
-		log.Fatalf("неверная конфигурация публичного режима: %v", err)
+		fatalf("неверная конфигурация публичного режима: %v", err)
 	}
 
-	var engine migrator.Engine = migrator.ImapsyncEngine{Binary: *imapsyncBinary}
-	if *demo {
-		engine = migrator.DemoEngine{}
-	}
+	engine := selectEngine(*imapsyncBinary, *demo)
 	if strings.TrimSpace(*databasePath) == "" {
 		*databasePath = defaultDatabasePath(*demo)
 	}
@@ -100,7 +98,7 @@ func main() {
 	openExisting := func(url string) {
 		log.Printf("%s уже запущен: %s", api.ProductName, url)
 		if err := openURL(url); err != nil {
-			log.Printf("не удалось открыть браузер автоматически: %v", err)
+			fatalf("%s уже запущен, но браузер не открылся (%v). Откройте в браузере %s", api.ProductName, err, url)
 		}
 	}
 	// One history file belongs to one local process, whatever port it uses. The
@@ -111,18 +109,18 @@ func main() {
 		claim, err = claimHistory(*databasePath)
 		if errors.Is(err, filelock.ErrLocked) {
 			if !*openBrowser {
-				log.Fatalf("не удалось запустить %s: файл истории уже использует другая запущенная копия", api.ProductName)
+				fatalf("не удалось запустить %s: файл истории уже использует другая запущенная копия", api.ProductName)
 			}
 			log.Printf("%s уже запускается или работает, ждём готовности", api.ProductName)
 			url, err := waitForOwner(*databasePath, reuseEngine, ownerStartupTimeout)
 			if err != nil {
-				log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
+				fatalf("не удалось запустить %s: %v", api.ProductName, err)
 			}
 			openExisting(url)
 			return
 		}
 		if err != nil {
-			log.Fatalf("не удалось занять файл истории: %v", err)
+			fatalf("не удалось занять файл истории: %v", err)
 		}
 		defer claim.release()
 	}
@@ -131,7 +129,7 @@ func main() {
 		url := "http://" + browserAddress(*address)
 		if instance, found := findInstance(url); found {
 			if err := reusable(instance, url, reuseEngine); err != nil {
-				log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
+				fatalf("не удалось запустить %s: %v", api.ProductName, err)
 			}
 			openExisting(url)
 			return
@@ -142,14 +140,14 @@ func main() {
 			// The browser user must learn this before typing mailbox passwords.
 			// A server started without a browser keeps its health endpoint.
 			if *openBrowser {
-				log.Fatal(err)
+				fatalf("%v", err)
 			}
 			log.Print(err)
 		}
 	}
 	listener, publicURL, reused, err := acquireListener(*address, *openBrowser, reuseEngine)
 	if err != nil {
-		log.Fatalf("не удалось запустить %s: %v", api.ProductName, err)
+		fatalf("не удалось запустить %s: %v", api.ProductName, err)
 	}
 	if reused {
 		openExisting(publicURL)
@@ -171,14 +169,14 @@ func main() {
 	var manager *jobs.Manager
 	if strings.EqualFold(strings.TrimSpace(*databasePath), "off") {
 		if *publicMode {
-			log.Fatal("публичный режим требует SQLite для зашифрованных credential envelopes")
+			fatalf("публичный режим требует SQLite для зашифрованных credential envelopes")
 		}
 		manager = jobs.NewManagerWithConfig(engine, managerConfig)
 		log.Printf("История заданий хранится только в памяти")
 	} else {
 		store, openErr := jobs.OpenSQLiteStore(*databasePath)
 		if openErr != nil {
-			log.Fatalf("не удалось открыть историю заданий: %v", openErr)
+			fatalf("не удалось открыть историю заданий: %v", openErr)
 		}
 		if *publicMode {
 			if strings.TrimSpace(*workerURL) != "" {
@@ -189,7 +187,7 @@ func main() {
 				workerToken = ""
 				if workerErr != nil {
 					_ = store.Close()
-					log.Fatalf("не удалось настроить независимый worker: %v", workerErr)
+					fatalf("не удалось настроить независимый worker: %v", workerErr)
 				}
 				engine = remoteRunner
 				manager, err = jobs.NewManagerWithWorker(engine, remoteRunner, managerConfig, store)
@@ -204,7 +202,7 @@ func main() {
 				})
 				if workerErr != nil {
 					_ = store.Close()
-					log.Fatalf("не удалось настроить встроенный worker: %v", workerErr)
+					fatalf("не удалось настроить встроенный worker: %v", workerErr)
 				}
 				_ = os.Unsetenv("MOVEMAILBOX_MASTER_KEY")
 				engine = processRunner
@@ -212,18 +210,29 @@ func main() {
 				log.Printf("ПРЕДУПРЕЖДЕНИЕ: встроенный worker предназначен только для разработки")
 			} else {
 				_ = store.Close()
-				log.Fatal("публичный режим требует MOVEMAILBOX_WORKER_URL или явный MOVEMAILBOX_EMBEDDED_WORKER=true для разработки")
+				fatalf("публичный режим требует MOVEMAILBOX_WORKER_URL или явный MOVEMAILBOX_EMBEDDED_WORKER=true для разработки")
 			}
 		} else {
 			manager, err = jobs.NewManagerWithStore(engine, managerConfig, store)
 		}
 		if err != nil {
-			log.Fatalf("не удалось восстановить историю заданий: %v", err)
+			fatalf("не удалось восстановить историю заданий: %v", err)
 		}
 		log.Printf("История заданий: SQLite (%s)", *databasePath)
 	}
 
 	apiConfig.AllowedHosts = allowedHosts(listener, *allowedHostsFlag)
+	// Without a console window the page is the only place to close the program.
+	// A server that others reach must not offer it.
+	quit := make(chan struct{}, 1)
+	if !*publicMode && *openBrowser && isLoopbackAddress(listener.Addr().String()) {
+		apiConfig.Quit = func() {
+			select {
+			case quit <- struct{}{}:
+			default:
+			}
+		}
+	}
 	server := &http.Server{
 		Handler:           api.New(engine, manager, apiConfig),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -248,6 +257,9 @@ func main() {
 	if *openBrowser {
 		if err := openURL(publicURL); err != nil {
 			log.Printf("не удалось открыть браузер автоматически: %v", err)
+			if !outputVisible() {
+				go showMessage("Программа запущена, но браузер не открылся. Откройте в браузере " + publicURL)
+			}
 		}
 	}
 
@@ -255,6 +267,8 @@ func main() {
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	select {
 	case <-stop:
+		log.Printf("Останавливаем %s", api.ProductName)
+	case <-quit:
 		log.Printf("Останавливаем %s", api.ProductName)
 	case err := <-serveError:
 		if err != nil {
@@ -288,7 +302,7 @@ func runWorkerService(arguments []string) int {
 	address := flags.String("addr", env("MOVEMAILBOX_WORKER_ADDR", "0.0.0.0:8090"), "worker service listen address")
 	databasePath := flags.String("database", env("MOVEMAILBOX_WORKER_DATABASE", "/data/worker.db"), "worker service SQLite path")
 	imapsyncBinary := flags.String("imapsync", env("MOVEMAILBOX_IMAPSYNC_BIN", "imapsync"), "path to imapsync executable")
-	demo := flags.Bool("demo", envBool("MOVEMAILBOX_DEMO", false), "use the built-in demo engine")
+	demo := simulationFlag(flags, envBool("MOVEMAILBOX_DEMO", false))
 	maxConcurrent := flags.Int("max-concurrent", envInt("MOVEMAILBOX_WORKER_MAX_CONCURRENT", 2), "maximum concurrent worker jobs")
 	maxMailboxBytes := flags.Int64("max-mailbox-bytes", mailboxLimit, "entire source mailbox limit in bytes; 0 explicitly disables quota")
 	maxAttempts := flags.Int("max-attempts", envInt("MOVEMAILBOX_WORKER_MAX_ATTEMPTS", 3), "maximum attempts after interrupted or failed work")
@@ -300,10 +314,7 @@ func runWorkerService(arguments []string) int {
 		fmt.Fprintln(os.Stderr, "invalid worker service arguments")
 		return 2
 	}
-	var engine migrator.Engine = migrator.ImapsyncEngine{Binary: *imapsyncBinary}
-	if *demo {
-		engine = migrator.DemoEngine{}
-	}
+	engine := selectEngine(*imapsyncBinary, *demo)
 	if *maxMailboxBytes < 0 {
 		return 2
 	}
@@ -408,7 +419,7 @@ func runWorker(arguments []string) int {
 	envelopeID := flags.String("envelope-id", "", "transient credential envelope ID")
 	databasePath := flags.String("database", "", "credential envelope SQLite path")
 	imapsyncBinary := flags.String("imapsync", "imapsync", "path to imapsync executable")
-	demo := flags.Bool("demo", false, "use the built-in demo migration engine")
+	demo := simulationFlag(flags, false)
 	leaseTTL := flags.Duration("lease-ttl", 2*time.Hour, "exclusive credential lease duration")
 	if err := flags.Parse(arguments); err != nil || flags.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "invalid isolated worker arguments")
@@ -427,10 +438,7 @@ func runWorker(arguments []string) int {
 			masterKey[index] = 0
 		}
 	}()
-	var engine migrator.Engine = migrator.ImapsyncEngine{Binary: *imapsyncBinary}
-	if *demo {
-		engine = migrator.DemoEngine{}
-	}
+	engine := selectEngine(*imapsyncBinary, *demo)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	if *operation == "migrate" {
@@ -474,14 +482,14 @@ func checkImapsync(engine migrator.ImapsyncEngine) error {
 }
 
 func imapsyncHelp(goos string) string {
-	install := "Установите imapsync по инструкции для вашей системы: https://imapsync.lamiral.info/#install"
+	text := "Распакуйте архив MoveMailbox целиком и запустите программу снова: движок переноса imapsync лежит в папке engine рядом с ней."
 	switch goos {
 	case "windows":
-		install = "Скачайте ZIP для Windows с https://imapsync.lamiral.info/dist/ и положите imapsync.exe рядом с movemailbox.exe."
+		text += "\nЕсли папка на месте, проверьте, не заблокировал ли imapsync.exe антивирус."
 	case "darwin":
-		install = "Установите imapsync через Homebrew (https://brew.sh): brew install imapsync"
+		text += "\nЕсли это не помогло, откройте «Системные настройки» → «Конфиденциальность и безопасность» и разрешите запуск MoveMailbox."
 	}
-	return install + "\nПосле установки запустите MoveMailbox снова. Посмотреть интерфейс без переноса почты: запуск с параметром --demo."
+	return text + "\nСобираете программу сами? Установите imapsync 2.314 или новее: https://imapsync.lamiral.info/#install"
 }
 
 func acquireListener(address string, interactive bool, engineName string) (net.Listener, string, bool, error) {
@@ -522,23 +530,7 @@ func isLoopbackAddress(address string) bool {
 	return net.ParseIP(host).IsLoopback()
 }
 
-func setupLogging() *os.File {
-	if runtime.GOOS != "windows" {
-		return nil
-	}
-	executable, err := os.Executable()
-	if err != nil {
-		return nil
-	}
-	file, err := os.OpenFile(filepath.Join(filepath.Dir(executable), "movemailbox.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return nil
-	}
-	log.SetOutput(io.MultiWriter(os.Stderr, file))
-	return file
-}
-
-// Demo jobs are simulated, so they must not appear in the history of real ones.
+// Simulated jobs of a test build must not appear in the history of real ones.
 func defaultDatabasePath(demo bool) string {
 	name := "movemailbox.db"
 	if demo {

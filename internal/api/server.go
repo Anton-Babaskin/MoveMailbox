@@ -25,6 +25,7 @@ type Server struct {
 	manager      *jobs.Manager
 	publicMode   bool
 	targetPolicy endpointTargetPolicy
+	quit         func()
 }
 
 type Config struct {
@@ -35,6 +36,9 @@ type Config struct {
 	SessionRequestsPerMinute int
 	IPRequestsPerMinute      int
 	PublicIMAPPorts          []int
+	// Quit lets the page close a program running on the user's own computer. It
+	// must return at once. Never offered in public mode.
+	Quit func()
 }
 
 const (
@@ -58,6 +62,10 @@ func New(engine migrator.Engine, manager *jobs.Manager, config Config) http.Hand
 		targetPolicy: newEndpointTargetPolicy(config.PublicIMAPPorts),
 	}
 	mux := http.NewServeMux()
+	if config.Quit != nil && !config.PublicMode {
+		server.quit = config.Quit
+		mux.HandleFunc("POST /api/quit", server.quitProgram)
+	}
 	mux.HandleFunc("GET /api/health", server.health)
 	mux.HandleFunc("GET /api/ready", server.ready)
 	mux.HandleFunc("GET /api/session", server.session)
@@ -106,11 +114,33 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 		"available": s.engine.Available(),
 		"version":   Version,
 		"execution": s.manager.ExecutionMode(),
+		"canQuit":   s.quit != nil,
 		"storage": map[string]any{
 			"kind":    storageKind,
 			"healthy": storageHealthy,
 		},
 	})
+}
+
+// quitProgram closes the program. Running transfers stop with it, so they need
+// a separate confirmation.
+func (s *Server) quitProgram(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		StopTransfers bool `json:"stopTransfers"`
+	}
+	if err := decodeJSON(w, r, &request); err != nil {
+		return
+	}
+	if !request.StopTransfers {
+		for _, view := range s.manager.List() {
+			if view.Status == jobs.StatusQueued || view.Status == jobs.StatusRunning {
+				writeErrorCode(w, http.StatusConflict, "transfers.running", "перенос ещё идёт")
+				return
+			}
+		}
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true})
+	s.quit()
 }
 
 // Keep /api/health compatible with desktop instance discovery and existing

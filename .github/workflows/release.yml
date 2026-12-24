@@ -1,4 +1,4 @@
-name: Release MoveMailbox preview packages
+name: Release MoveMailbox packages
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
       candidate_tag:
         description: 'Validate candidate archives without publishing a tag or release'
         required: true
-        default: 'v0.5.0-rc.2'
+        default: 'v0.0.0-check'
         type: string
 
 permissions:
@@ -26,7 +26,7 @@ env:
   RELEASE_TAG: ${{ inputs.candidate_tag || github.ref_name }}
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -37,25 +37,6 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: true
-
-      # Build the same API-enabled export as Docker, not the Pages-only demo.
-      # Native binaries otherwise embed only out/.gitkeep and serve 404 at /.
-      - name: Set up Node for the embedded interface
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24.21.0'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Build and embed the existing interface
-        working-directory: web
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
-          NEXT_PUBLIC_STATIC_SITE: '0'
-        run: |
-          npm ci --ignore-scripts
-          npm run export
-          npm run check
 
       - name: Verify source
         shell: bash
@@ -78,51 +59,21 @@ jobs:
           GOBIN="${RUNNER_TEMP}/age-bin" go install filippo.io/age/cmd/age@v1.3.2 filippo.io/age/cmd/age-keygen@v1.3.2
           AGE_BINARY="${RUNNER_TEMP}/age-bin/age" AGE_KEYGEN_BINARY="${RUNNER_TEMP}/age-bin/age-keygen" python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
-      - name: Build Windows, Linux and macOS previews
-        run: bash scripts/build-release.sh
-
-      - name: Smoke test packaged Linux binary
+      # The published program has no simulation, so the crash drill of the
+      # separate API and worker uses a test build of the same source.
+      - name: Verify API and worker crash recovery
         run: |
-          python3 scripts/smoke-remote-worker.py --binary "dist/movemailbox-linux-amd64-${RELEASE_TAG}/movemailbox"
+          go build -tags simulation -o "${RUNNER_TEMP}/movemailbox-simulation" ./cmd/mailbox-migrator
+          python3 scripts/smoke-remote-worker.py --binary "${RUNNER_TEMP}/movemailbox-simulation"
 
-      - name: Store candidate archives for native acceptance
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: native-release
-          path: |
-            dist/*.zip
-            dist/*.tar.gz
-            dist/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 7
-
-  native-acceptance:
-    needs: build
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-2025
-            target: windows/amd64
-          - os: ubuntu-24.04
-            target: linux/amd64
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: native-release
-          path: dist
-      - name: Verify archives and run the packaged native client
-        env:
-          TARGET: ${{ matrix.target }}
-        shell: bash
-        run: python scripts/smoke-release.py --dist dist --tag "$RELEASE_TAG" --commit "$GITHUB_SHA" --target "$TARGET"
+  native:
+    uses: ./.github/workflows/native.yml
+    with:
+      tag: ${{ inputs.candidate_tag || github.ref_name }}
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [build, native-acceptance]
+    needs: [verify, native]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
