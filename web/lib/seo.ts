@@ -163,31 +163,12 @@ export function softwareLd(language: Language): Json {
     '@type': 'SoftwareApplication',
     name: SITE_NAME,
     applicationCategory: 'UtilitiesApplication',
-    operatingSystem: 'Windows, Linux, Docker, Web',
+    operatingSystem: 'Windows, macOS, Linux',
     description: ru
-      ? 'Перенос почты между IMAP-серверами: онлайн до 5 ГБ бесплатно или локальный клиент без облачного лимита.'
-      : 'Move mailboxes between IMAP servers: 5 GB free online, or a local client with no cloud limit.',
+      ? 'Бесплатная программа для переноса почты между IMAP-серверами на вашем компьютере.'
+      : 'A free program that moves mailboxes between IMAP servers from your own computer.',
     url: SITE,
-    offers: [
-      {
-        '@type': 'Offer',
-        price: '0',
-        priceCurrency: 'USD',
-        name: ru ? 'Free · до 5 ГБ' : 'Free · up to 5 GB',
-      },
-      {
-        '@type': 'Offer',
-        price: '5.90',
-        priceCurrency: 'USD',
-        name: ru ? 'Standard · до 25 ГБ' : 'Standard · up to 25 GB',
-      },
-      {
-        '@type': 'Offer',
-        price: '11.90',
-        priceCurrency: 'USD',
-        name: ru ? 'Large · до 100 ГБ' : 'Large · up to 100 GB',
-      },
-    ],
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   };
 }
 

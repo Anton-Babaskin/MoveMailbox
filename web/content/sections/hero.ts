@@ -1,21 +1,21 @@
 /** Копия первого экрана. Один файл на секцию — три языка рядом. */
 export const hero = {
   ru: {
-    badge: 'Локальный клиент доступен · онлайн-перенос скоро',
+    badge: 'Бесплатно · Windows, macOS и Linux',
     h1a: 'Перенесите почту',
     h1b: 'между серверами.',
-    sub: 'Письма, папки и вложения — на вашем компьютере. Онлайн-перенос без регистрации готовится к запуску.',
+    sub: 'Программа копирует письма, папки и вложения на вашем компьютере. Без регистрации, командной строки и лимита на объём.',
   },
   en: {
-    badge: 'Local client available · online transfer coming soon',
+    badge: 'Free · Windows, macOS and Linux',
     h1a: 'Move your mail',
     h1b: 'between servers.',
-    sub: 'Messages, folders and attachments — on your own computer. Online transfer without an account is getting ready for launch.',
+    sub: 'The program copies messages, folders and attachments on your own computer. No account, no command line, no size cap.',
   },
   uk: {
-    badge: 'Локальний клієнт доступний · онлайн-перенесення незабаром',
+    badge: 'Безкоштовно · Windows, macOS і Linux',
     h1a: 'Перенесіть пошту',
     h1b: 'між серверами.',
-    sub: 'Листи, папки та вкладення — на вашому комп’ютері. Онлайн-перенесення без реєстрації готується до запуску.',
+    sub: 'Програма копіює листи, папки та вкладення на вашому комп’ютері. Без реєстрації, командного рядка та ліміту на обсяг.',
   },
 } as const;

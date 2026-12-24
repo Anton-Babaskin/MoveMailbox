@@ -1,10 +1,10 @@
 /** Копия секции «Настольный клиент». Один файл на секцию — три языка рядом. */
 export const desktopApp = {
   ru: {
-    eyebrow: 'Бесплатный локальный режим',
+    eyebrow: 'Как это работает',
     h2a: 'Большой ящик? ',
     h2b: 'Перенесите его у себя.',
-    lede: 'Настольный клиент бесплатен и не зависит от облачного лимита 5 ГБ. Копирование идёт напрямую между вашими серверами, минуя нашу инфраструктуру.',
+    lede: 'Программа бесплатна, объём не ограничен. Письма копируются напрямую между вашими серверами, пароли к нам не попадают.',
     ticks: [
       'Без оплаты за объём или количество писем',
       'Почтовый трафик идёт через ваш компьютер',
@@ -15,14 +15,13 @@ export const desktopApp = {
     keepRest: ' Копирование идёт с вашего компьютера, поэтому закрытие клиента или уход машины в спящий режим прервёт перенос. Прерванный перенос не теряется: повторный запуск докопирует недостающее.',
     mockTitle: 'Локальный режим',
     mockNote: 'копирование идёт на вашем компьютере',
-    download: 'Скачать для Windows',
     whatsInside: 'Что входит в клиент',
   },
   en: {
-    eyebrow: 'Free local mode',
+    eyebrow: 'How it works',
     h2a: 'Large mailbox? ',
     h2b: 'Move it on your own machine.',
-    lede: 'The desktop client is free and is not bound by the 5 GB cloud limit. It copies straight between your servers, bypassing our infrastructure.',
+    lede: 'The program is free with no size cap. Messages are copied straight between your servers, and your passwords never reach us.',
     ticks: [
       'No charge for size or message count',
       'Mail traffic goes through your own computer',
@@ -33,14 +32,13 @@ export const desktopApp = {
     keepRest: ' Copying runs from your computer, so closing the client or letting the machine go to sleep will interrupt the transfer. An interrupted transfer is not lost: run it again and it copies whatever is still missing.',
     mockTitle: 'Local mode',
     mockNote: 'the copying runs on your own computer',
-    download: 'Download for Windows',
     whatsInside: 'What the client includes',
   },
   uk: {
-    eyebrow: 'Безкоштовний локальний режим',
+    eyebrow: 'Як це працює',
     h2a: 'Велика скринька? ',
     h2b: 'Перенесіть її у себе.',
-    lede: 'Настільний клієнт безкоштовний і не залежить від хмарного ліміту 5 ГБ. Копіювання йде напряму між вашими серверами, оминаючи нашу інфраструктуру.',
+    lede: 'Програма безкоштовна, обсяг не обмежено. Листи копіюються напряму між вашими серверами, паролі до нас не потрапляють.',
     ticks: [
       'Без оплати за обсяг чи кількість листів',
       'Поштовий трафік іде через ваш комп’ютер',
@@ -51,7 +49,6 @@ export const desktopApp = {
     keepRest: ' Копіювання йде з вашого комп’ютера, тому закриття клієнта або перехід машини в режим сну перерве перенесення. Перерване перенесення не губиться: повторний запуск докопіює те, чого бракує.',
     mockTitle: 'Локальний режим',
     mockNote: 'копіювання відбувається на вашому комп’ютері',
-    download: 'Завантажити для Windows',
     whatsInside: 'Що входить у клієнт',
   },
 } as const;

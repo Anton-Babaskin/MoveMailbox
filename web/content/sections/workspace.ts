@@ -6,10 +6,6 @@
  * в интерфейсе стоят прочерки, а не красивые выдуманные числа. */
 export const workspace = {
   ru: {
-    staticPasswordPlaceholder: 'Пока не нужен',
-    previewNoticeA: 'Онлайн-перенос готовится к запуску. Интерфейс рабочий — можно выбрать провайдера и посмотреть настройки, но пароль здесь не спрашивается и ни один запрос никуда не уходит. Чтобы перенести почту сейчас, возьмите ',
-    previewNoticeLink: 'локальный клиент',
-    previewNoticeB: '.',
     title: 'Рабочая область переноса',
     chip: 'IMAP → IMAP',
 
@@ -92,10 +88,6 @@ export const workspace = {
     logFoot: 'Каждая папка, счётчики с обеих сторон и причина по каждому пропущенному письму.',
   },
   en: {
-    staticPasswordPlaceholder: 'Not needed yet',
-    previewNoticeA: 'Online transfer is getting ready for launch. The interface works — pick a provider and look at the settings — but the password field is off and nothing is sent anywhere. To move mail right now, take the ',
-    previewNoticeLink: 'local client',
-    previewNoticeB: '.',
     title: 'Transfer workspace',
     chip: 'IMAP → IMAP',
 
@@ -178,10 +170,6 @@ export const workspace = {
     logFoot: 'Every folder, counts from both sides, and a reason for each skipped message.',
   },
   uk: {
-    staticPasswordPlaceholder: 'Поки не потрібен',
-    previewNoticeA: 'Онлайн-перенесення готується до запуску. Інтерфейс робочий — можна обрати провайдера й подивитися налаштування, але пароль тут не запитується і жоден запит нікуди не йде. Щоб перенести пошту зараз, візьміть ',
-    previewNoticeLink: 'локальним клієнтом',
-    previewNoticeB: '.',
     title: 'Робоча область перенесення',
     chip: 'IMAP → IMAP',
 

@@ -437,11 +437,6 @@ details.adv[open]>summary svg.chev{transform:rotate(180deg)}
 /* Полоса «онлайн-перенос ещё не запущен». Это статус всей формы, а не
    заметка сбоку, поэтому она идёт во всю ширину карточки над полями и
    отделена линией — её видно раньше, чем человек начнёт печатать. */
-.ws-preview{display:flex;gap:10px;align-items:flex-start;margin:0;padding:13px 20px;
-  border-bottom:1px solid var(--line);background:var(--acc-soft);
-  font-size:.86rem;line-height:1.5;color:var(--ink-2)}
-.ws-preview svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--acc)}
-.ws-preview a{color:var(--acc);font-weight:700}
 .ws-mode{display:flex;gap:10px;align-items:center;margin:0;padding:13px 20px;border-bottom:1px solid var(--line);
   background:var(--acc-soft);font-size:.9rem;line-height:1.5;color:var(--ink-2)}
 .ws-mode[hidden],.mon-simulated[hidden]{display:none}
@@ -1125,10 +1120,23 @@ html{scrollbar-color:color-mix(in srgb,var(--acc) 55%,var(--line)) transparent;s
 .os:hover{border-color:var(--acc);color:var(--acc);transform:translateY(-2px)}
 .os svg{width:16px;height:16px}
 .os small{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
-.os.soon{opacity:.62;cursor:default}
-.os.soon:hover{transform:none;border-color:var(--line);color:inherit}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:36px}
+.grid2{grid-template-columns:repeat(2,1fr)}
 @media (max-width:980px){.grid3{grid-template-columns:1fr}}
+.dl-list{list-style:none;margin:30px 0 18px;padding:0;display:grid;gap:10px}
+.dl-item{display:flex;align-items:center;gap:16px;min-height:72px;padding:14px 20px;border:1px solid var(--line);
+  border-radius:16px;background:var(--surf);color:var(--ink);text-decoration:none;transition:border-color .2s}
+.dl-item:hover,.dl-item:focus-visible{border-color:var(--acc)}
+.dl-item>svg{width:26px;height:26px;flex:none;color:var(--ink-2)}
+.dl-name{flex:1;display:grid;gap:2px}
+.dl-name small,.dl-act small{color:var(--ink-3);font-size:.8rem;font-weight:400}
+.dl-act{display:grid;grid-template-columns:auto auto;column-gap:7px;align-items:center;color:var(--acc);font-weight:700}
+.dl-act svg{width:17px;height:17px}
+.dl-act small{grid-column:1/-1;text-align:right}
+.dl-sums{margin:14px 0;font-size:.86rem;color:var(--ink-2)}
+.dl-sums summary{cursor:pointer}
+.dl-sums dl>div{margin-top:10px}
+.dl-sums dd{margin:2px 0 0;overflow-wrap:anywhere}
 
 /* ---- blog ---- */
 .bgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:34px}

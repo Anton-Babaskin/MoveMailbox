@@ -14,17 +14,17 @@ export const pages: Record<string, Record<Lang, PageMeta>> = {
     ru: {
       title: 'MoveMailbox — перенос почты между IMAP-серверами',
       description:
-        'Перенос почты между IMAP-серверами: письма, папки и вложения. Онлайн до 5 ГБ бесплатно или локальный клиент без облачного лимита.',
+        'Бесплатная программа для переноса почты между IMAP-серверами: письма, папки и вложения. Windows, macOS и Linux, без лимита на объём.',
     },
     en: {
       title: 'MoveMailbox — move email between IMAP servers',
       description:
-        'Transfer mail between IMAP servers: messages, folders and attachments. Up to 5 GB free online, or run it locally with no size cap.',
+        'A free program that moves mail between IMAP servers: messages, folders and attachments. Windows, macOS and Linux, no size cap.',
     },
     uk: {
       title: 'MoveMailbox — перенесення пошти між IMAP-серверами',
       description:
-        'Перенесення пошти між IMAP-серверами: листи, папки та вкладення. Онлайн до 5 ГБ безкоштовно або локальний клієнт без обмеження обсягу.',
+        'Безкоштовна програма для перенесення пошти між IMAP-серверами: листи, папки та вкладення. Windows, macOS і Linux, без ліміту обсягу.',
     },
   },
   '/imap': {
@@ -114,19 +114,19 @@ export const pages: Record<string, Record<Lang, PageMeta>> = {
   },
   '/download': {
     ru: {
-      title: 'Скачать клиент переноса почты для Windows и Linux — MoveMailbox',
+      title: 'Скачать MoveMailbox для Windows, macOS и Linux',
       description:
-        'Настольный клиент для Windows и Linux, Docker-сборка для своего сервера. Без лимита по объёму, почта идёт напрямую между вашими серверами.',
+        'Бесплатная программа переноса почты для Windows, macOS и Linux, Docker-сборка для сервера. Без лимита на объём, почта идёт напрямую.',
     },
     en: {
-      title: 'Download the migration client for Windows and Linux — MoveMailbox',
+      title: 'Download MoveMailbox for Windows, macOS and Linux',
       description:
-        'Desktop client for Windows and Linux, plus a Docker image for your own server. No size cap, and mail goes straight between your servers.',
+        'A free mail migration program for Windows, macOS and Linux, plus a Docker build for servers. No size cap; mail goes straight across.',
     },
     uk: {
-      title: 'Клієнт перенесення пошти для Windows і Linux — MoveMailbox',
+      title: 'Завантажити MoveMailbox для Windows, macOS і Linux',
       description:
-        'Настільний клієнт для Windows і Linux, Docker-збірка для власного сервера. Без обмеження обсягу, пошта йде напряму між вашими серверами.',
+        'Безкоштовна програма перенесення пошти для Windows, macOS і Linux, Docker-збірка для сервера. Без ліміту обсягу, пошта йде напряму.',
     },
   },
   '/blog': {
