@@ -74,7 +74,12 @@ func (e ImapsyncEngine) CheckVersion(ctx context.Context) (string, error) {
 }
 
 func runVersionCheck(ctx context.Context, binary string) (string, error) {
-	cmd := exec.CommandContext(ctx, binary, "--version")
+	program, extra, err := startableEngine(binary)
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.CommandContext(ctx, program, "--version")
+	cmd.Env = append(os.Environ(), extra...)
 	configureProcess(cmd)
 	cmd.WaitDelay = processWaitDelay
 	output, err := cmd.Output()

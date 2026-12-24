@@ -113,8 +113,12 @@ func (e ImapsyncEngine) Migrate(ctx context.Context, request Request, emit func(
 		return Result{}, errors.New("imapsync не найден; установите его или запустите приложение в Docker")
 	}
 
-	cmd := exec.CommandContext(ctx, binary, buildExecutionArgs(ctx, request)...)
-	cmd.Env = imapsyncEnvironment(os.Environ(), request.Source.Password, request.Destination.Password)
+	program, extra, err := startableEngine(binary)
+	if err != nil {
+		return Result{}, err
+	}
+	cmd := exec.CommandContext(ctx, program, buildExecutionArgs(ctx, request)...)
+	cmd.Env = imapsyncEnvironment(append(os.Environ(), extra...), request.Source.Password, request.Destination.Password)
 	return runImapsyncProcess(ctx, cmd, request, emit)
 }
 

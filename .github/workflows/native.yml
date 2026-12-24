@@ -56,26 +56,9 @@ jobs:
       - name: Check the engine on a bare old Linux system
         if: runner.os == 'Linux'
         run: docker run --rm --network none --volume "${PWD}/package:/app:ro" debian:11-slim /app/engine/imapsync --version
-      - name: Diagnose where the Windows engine starts
+      - name: Test Windows paths outside the code page
         if: runner.os == 'Windows'
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          chcp
-          foreach ($name in 'plain', 'with space', 'Кириллица') {
-            $folder = Join-Path $env:RUNNER_TEMP $name
-            New-Item -ItemType Directory $folder | Out-Null
-            Copy-Item package/engine/imapsync.exe $folder
-            $program = Join-Path $folder 'imapsync.exe'
-            Write-Output "== $name"
-            & $program --version 2>&1 | Out-String | Write-Output
-            Write-Output "exit $LASTEXITCODE"
-            $old = $env:PATH; $env:PATH = "$env:SystemRoot\System32"
-            & $program --version 2>&1 | Out-String | Write-Output
-            Write-Output "exit $LASTEXITCODE with System32 only"
-            $env:PATH = $old
-            Write-Output "short: $((New-Object -ComObject Scripting.FileSystemObject).GetFile($program).ShortPath)"
-          }
+        run: go test -count=1 -v -run 'TestEngineOutsideCodePage|TestCheckVersion|TestResolve' ./internal/migrator
       - name: Move mail between disposable local mailboxes
         run: |
           directory="${RUNNER_TEMP}/Пакет с пробелом"
