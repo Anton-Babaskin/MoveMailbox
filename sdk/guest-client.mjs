@@ -49,6 +49,8 @@ export function createGuestClient({ fetch: request = globalThis.fetch,
     return '/api/jobs/' + encodeURIComponent(id);
   }
   const get = id => json('GET', jobPath(id));
+  // Engine and execution mode. Never needs a session, so it works before one exists.
+  const health = () => json('GET', '/api/health');
 
   function watch(id, { snapshot = () => {}, event = () => {},
     connection = () => {}, error = () => {} } = {}) {
@@ -97,6 +99,7 @@ export function createGuestClient({ fetch: request = globalThis.fetch,
   }
   return {
     session,
+    health,
     check: endpoint => post('/api/connections/test', endpoint),
     folders: endpoint => post('/api/connections/folders', endpoint),
     start: input => post('/api/jobs', input),

@@ -6,6 +6,7 @@ import { createGuestClient } from '../../sdk/guest-client.mjs';
 import type { workspaceRuntime } from '@/content/sections/workspace-runtime';
 import { href, type Lang } from '@/i18n/config';
 import { providers, providerByEmail } from '@/data/providers';
+import { engineMode } from './engine-mode.mjs';
 import { bindMirrorReset, createMirrorConsent } from './mirror-safety.mjs';
 
 /**
@@ -59,6 +60,9 @@ export function initWorkspace(
   var ONLINE = online;
   /* Клиент создаётся один раз на инициализацию: он держит промис сессии. */
   var client = ONLINE ? createGuestClient() : null;
+  /* Имитация есть только в проверочных сборках, но принять её за перенос
+     нельзя нигде. Пока готовность движка неизвестна, запуск закрыт. */
+  var SIMULATED = /^demo/, engineReady = false;
 
   /* ---- пароль ---- */
   $$('[data-pw]').forEach(function(b){b.addEventListener('click',function(){
@@ -688,7 +692,12 @@ export function initWorkspace(
     jobStatus = view.status;
     running = TERMINAL.indexOf(view.status) < 0;
     var style = STATUS_TEXT[view.status] || ['statusRunning','run'];
-    status(stopping && running ? T.statusCancelling : T[style[0]], style[1]);
+    /* Пометка берётся из задания, а не из режима программы: в истории могли
+       остаться имитации из прежних версий. */
+    var simulated = SIMULATED.test(view.engine || ''), mark = $('#monSimulated');
+    if(mark) mark.hidden = !simulated;
+    var text = stopping && running ? T.statusCancelling : T[style[0]];
+    status(simulated && view.status === 'completed' ? T.simulatedDone : text, simulated ? '' : style[1]);
     /* Часы задания берём с сервера: после перезагрузки страницы «прошло»
        считается от настоящего старта, а не от момента открытия вкладки. */
     var began = Date.parse(view.startedAt || view.createdAt || '');
@@ -773,7 +782,7 @@ export function initWorkspace(
   function controls(){
     if(!bStart || !bStop) return;
     var empty = folders !== null && chosen().length === 0;
-    bStart.disabled = !ONLINE || running || empty;
+    bStart.disabled = !ONLINE || !engineReady || running || empty;
     bStop.disabled = !ONLINE || !running || stopping;
   }
 
@@ -801,7 +810,7 @@ export function initWorkspace(
   }
 
   if(bStart) bStart.addEventListener('click', function(){
-    if(!ONLINE || running) return;
+    if(!ONLINE || !engineReady || running) return;
     var problems = ['source','destination'].map(invalid).filter(Boolean);
     if(problems.length){ formError(problems.join(' · ')); return; }
     if(folders !== null && chosen().length === 0){
@@ -931,7 +940,54 @@ export function initWorkspace(
     });
   }
 
+  /* ---- режим программы ----
+     Узнаём у сервера до первого ввода. Без движка незачем спрашивать пароли,
+     поэтому их поля закрыты до готовности. */
+  function modeNotice(text, warn, retry){
+    var box=$('#wsMode'); if(!box) return;
+    box.hidden = !text;
+    box.classList.toggle('warn', !!warn);
+    $('#wsModeText').textContent = text || '';
+    $('#wsModeRetry').hidden = !retry;
+  }
+  function setReady(ready){
+    engineReady = ready;
+    $$('.mbx .pw input, .mbx .pw button, #checkBoth, #floadBtn').forEach(function(el){ el.disabled = !ready; });
+    controls();
+  }
+  function detectMode(){
+    var again=$('#wsModeRetry'); if(again) again.disabled=true;
+    client.health().then(function(h){
+      if(!ONLINE) return;
+      var found = engineMode(h);
+      if(found.mode === 'unknown') throw new Error('mode');
+      var local = h.execution === 'in-process';
+      if(local){
+        /* Облачные условия к программе на своём компьютере не относятся. */
+        var free=$('#freeNote'), link=$('#keepLink'), keep=$('#keepText');
+        if(free) free.hidden=true;
+        if(link) link.hidden=true;
+        if(keep) keep.textContent=T.keepLocal;
+      }
+      if(!found.ready) modeNotice(local ? T.modeNoEngine : T.errUnavailable, true, true);
+      else if(found.mode === 'simulated') modeNotice(T.modeSimulated, true, false);
+      else modeNotice(local ? T.modeReal : '', false, false);
+      setReady(found.ready);
+    }).catch(function(){
+      if(!ONLINE) return;
+      modeNotice(T.modeUnknown, true, true);
+      setReady(false);
+    }).then(function(){ if(again) again.disabled=false; });
+  }
+  if(ONLINE){
+    setReady(false);
+    var again=$('#wsModeRetry');
+    if(again) again.addEventListener('click', detectMode);
+    detectMode();
+  }
+
   function offline(){
+    modeNotice('', false, false);
     ['#start', '#stop', '#checkBoth', '#floadBtn'].forEach(function (sel) {
       var el = $(sel) as HTMLButtonElement | null;
       if (el) el.disabled = true;

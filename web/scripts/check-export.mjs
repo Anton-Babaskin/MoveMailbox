@@ -35,6 +35,24 @@ if (missing.length) {
 }
 
 /**
+ * До проверки движка форма обязана быть закрыта — и без JavaScript тоже.
+ * Смотрим готовый HTML: ошибка в разметке иначе не видна ни одному тесту.
+ */
+const openForms = [];
+for (const page of ['index.html', 'en/index.html', 'uk/index.html']) {
+  const html = await readFile(join(out, page), 'utf8');
+  const tags = [...html.matchAll(/<(?:input|button)\b[^>]*>/g)].map((m) => m[0]);
+  const guarded = tags.filter((t) => /type="password"|data-pw=|id="(?:start|stop|checkBoth|floadBtn)"/.test(t));
+  if (guarded.length !== 8) openForms.push(`${page}: найдено ${guarded.length} полей и кнопок вместо 8`);
+  for (const tag of guarded) if (!/\sdisabled(?:=|\s|\/|>)/.test(tag)) openForms.push(`${page}: ${tag}`);
+}
+if (openForms.length) {
+  console.error('форма переноса открыта до проверки движка:');
+  for (const m of openForms) console.error('  ' + m);
+  process.exit(1);
+}
+
+/**
  * Незаполненные плейсхолдеры на индексируемой странице.
  *
  * Правовые страницы содержат {{...}} и держатся под noindex, пока владелец
