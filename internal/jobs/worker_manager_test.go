@@ -134,6 +134,9 @@ func TestManagerWorkerPathClearsRequestBeforeExecution(t *testing.T) {
 	if completed.Transferred != 3 || completed.Bytes != 12 {
 		t.Fatalf("completed view = %+v", completed)
 	}
+	// The job is reported as completed just before the worker envelope is deleted,
+	// so wait for the run goroutine to finish instead of racing with it.
+	shutdownManager(t, manager)
 	worker.mu.Lock()
 	prepared := worker.prepared[view.ID]
 	deleted := worker.deleted[view.ID]
@@ -145,7 +148,6 @@ func TestManagerWorkerPathClearsRequestBeforeExecution(t *testing.T) {
 	if !deleted {
 		t.Fatal("terminal worker envelope was not deleted")
 	}
-	shutdownManager(t, manager)
 }
 
 func TestManagerResumesNonTerminalJobWhenEncryptedEnvelopeExists(t *testing.T) {
