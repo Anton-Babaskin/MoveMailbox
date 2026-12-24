@@ -6,6 +6,7 @@ import { createGuestClient } from '../../sdk/guest-client.mjs';
 import type { workspaceRuntime } from '@/content/sections/workspace-runtime';
 import { href, type Lang } from '@/i18n/config';
 import { providers, providerByEmail } from '@/data/providers';
+import { engineMode } from './engine-mode.mjs';
 import { bindMirrorReset, createMirrorConsent } from './mirror-safety.mjs';
 
 /**
@@ -958,7 +959,8 @@ export function initWorkspace(
     var again=$('#wsModeRetry'); if(again) again.disabled=true;
     client.health().then(function(h){
       if(!ONLINE) return;
-      if(!h || typeof h.engine !== 'string' || typeof h.available !== 'boolean') throw new Error('mode');
+      var found = engineMode(h);
+      if(found.mode === 'unknown') throw new Error('mode');
       var local = h.execution === 'in-process';
       if(local){
         /* Облачные условия к программе на своём компьютере не относятся. */
@@ -967,10 +969,10 @@ export function initWorkspace(
         if(link) link.hidden=true;
         if(keep) keep.textContent=T.keepLocal;
       }
-      if(!h.available) modeNotice(local ? T.modeNoEngine : T.errUnavailable, true, true);
-      else if(SIMULATED.test(h.engine)) modeNotice(T.modeSimulated, true, false);
+      if(!found.ready) modeNotice(local ? T.modeNoEngine : T.errUnavailable, true, true);
+      else if(found.mode === 'simulated') modeNotice(T.modeSimulated, true, false);
       else modeNotice(local ? T.modeReal : '', false, false);
-      setReady(h.available);
+      setReady(found.ready);
     }).catch(function(){
       if(!ONLINE) return;
       modeNotice(T.modeUnknown, true, true);

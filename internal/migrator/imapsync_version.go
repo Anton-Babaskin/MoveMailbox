@@ -34,6 +34,7 @@ var imapsyncChecks = &versionChecks{results: make(map[string]versionCheck)}
 
 type versionCheck struct {
 	size     int64
+	mode     os.FileMode
 	modified time.Time
 	checked  time.Time
 	usable   bool
@@ -52,13 +53,13 @@ func (checks *versionChecks) usable(binary string, now func() time.Time) bool {
 	checks.mu.Lock()
 	defer checks.mu.Unlock()
 	last, known := checks.results[binary]
-	if known && last.size == info.Size() && last.modified.Equal(info.ModTime()) && (last.usable || now().Sub(last.checked) < imapsyncFailureTTL) {
+	if known && last.size == info.Size() && last.mode == info.Mode() && last.modified.Equal(info.ModTime()) && (last.usable || now().Sub(last.checked) < imapsyncFailureTTL) {
 		return last.usable
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), imapsyncCheckTimeout)
 	defer cancel()
 	_, err = runVersionCheck(ctx, binary)
-	checks.results[binary] = versionCheck{size: info.Size(), modified: info.ModTime(), checked: now(), usable: err == nil}
+	checks.results[binary] = versionCheck{size: info.Size(), mode: info.Mode(), modified: info.ModTime(), checked: now(), usable: err == nil}
 	return err == nil
 }
 

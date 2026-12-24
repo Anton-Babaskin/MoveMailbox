@@ -19,27 +19,33 @@ trap 'rm -rf "${work}"' EXIT
 
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
 
-# Unpack one locked archive into a new directory, dropping its top level.
-fetch() {
-  local name="$1" directory="$2" url hash
+# Fetch one locked file and refuse anything but the recorded bytes.
+download() {
+  local name="$1" url hash
   read -r url hash < <(awk -v name="${name}" '$1 == name { print $2, $3 }' "${root}/scripts/engine.lock")
   curl --fail --silent --show-error --location --retry 5 --output "${work}/download" "${url}"
   if [[ "$(sha256 "${work}/download")" != "${hash}" ]]; then echo "checksum mismatch: ${name}" >&2; exit 1; fi
-  mkdir -p "${directory}"
-  tar -xzf "${work}/download" -C "${directory}" --strip-components=1
+}
+
+# Unpack one locked archive into a new directory, dropping its top level.
+fetch() {
+  download "$1"
+  mkdir -p "$2"
+  tar -xzf "${work}/download" -C "$2" --strip-components=1
 }
 
 if [[ "${os}" == windows ]]; then
-  read -r url hash < <(awk '$1 == "imapsync-windows" { print $2, $3 }' "${root}/scripts/engine.lock")
-  curl --fail --silent --show-error --location --retry 5 --output "${work}/imapsync.zip" "${url}"
-  if [[ "$(sha256 "${work}/imapsync.zip")" != "${hash}" ]]; then echo 'checksum mismatch: imapsync-windows' >&2; exit 1; fi
+  download imapsync-windows
+  mv "${work}/download" "${work}/imapsync.zip"
   # Git Bash has no unzip; the tar shipped with Windows reads ZIP archives.
   (cd "${work}" && "$(cygpath -u "${SYSTEMROOT}")/System32/tar.exe" -xf imapsync.zip)
   cp "${work}/imapsync_2.314/imapsync.exe" "${output}/imapsync.exe"
   cp "${root}/scripts/engine.lock" "${output}/SOURCES.txt"
-  fetch imapsync "${work}/source"
   mkdir "${output}/licenses"
-  cp "${work}/source/LICENSE" "${output}/licenses/imapsync.txt"
+  download imapsync
+  # One file only: the archive holds symbolic links that Windows cannot create.
+  tar -xzOf "${work}/download" imapsync-2.314/LICENSE > "${output}/licenses/imapsync.txt"
+  test -s "${output}/licenses/imapsync.txt"
   version="$("${output}/imapsync.exe" --version | tr -d '\r')"
   [[ "${version}" == 2.314 ]] || { echo "unexpected version: ${version}" >&2; exit 1; }
   echo "imapsync ${version} for windows/${arch}: $(du -sh "${output}" | cut -f1)"

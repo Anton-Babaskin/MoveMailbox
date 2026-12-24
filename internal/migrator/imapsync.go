@@ -51,7 +51,7 @@ func (e ImapsyncEngine) resolveBinary() (string, error) {
 	}
 	executable, executableErr := os.Executable()
 	if executableErr == nil {
-		if bundled := existingProgram(filepath.Join(filepath.Dir(executable), "engine"), name); bundled != "" {
+		if bundled := runnableProgram(filepath.Join(filepath.Dir(executable), "engine"), name); bundled != "" {
 			return bundled, nil
 		}
 	}
@@ -59,21 +59,21 @@ func (e ImapsyncEngine) resolveBinary() (string, error) {
 		return resolved, nil
 	}
 	if executableErr == nil {
-		if adjacent := existingProgram(filepath.Dir(executable), name); adjacent != "" {
+		if adjacent := runnableProgram(filepath.Dir(executable), name); adjacent != "" {
 			return adjacent, nil
 		}
 	}
 	return "", fmt.Errorf("исполняемый файл %q не найден", name)
 }
 
-func existingProgram(directory, name string) string {
+// runnableProgram returns the path only if the file exists and may be executed.
+func runnableProgram(directory, name string) string {
 	candidates := []string{name}
 	if runtime.GOOS == "windows" && filepath.Ext(name) == "" {
-		candidates = []string{name + ".exe", name}
+		candidates = []string{name + ".exe"}
 	}
 	for _, candidate := range candidates {
-		path := filepath.Join(directory, candidate)
-		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+		if path, err := exec.LookPath(filepath.Join(directory, candidate)); err == nil {
 			return path
 		}
 	}
