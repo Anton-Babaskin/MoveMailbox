@@ -9,8 +9,11 @@ const KNOWN = {
 };
 
 export function engineMode(health) {
-  const mode = health && health.status === 'ok' && typeof health.available === 'boolean'
-    && Object.hasOwn(KNOWN, `${health.engine}/${health.execution}`)
-    ? KNOWN[`${health.engine}/${health.execution}`] : 'unknown';
-  return { mode, ready: mode !== 'unknown' && health.available };
+  const { status, engine, execution, available } = health || {};
+  // Strings only: an array such as ["imapsync"] would turn into a known name.
+  const complete = status === 'ok' && typeof engine === 'string' && typeof execution === 'string'
+    && typeof available === 'boolean';
+  const name = complete ? `${engine}/${execution}` : '';
+  const mode = Object.hasOwn(KNOWN, name) ? KNOWN[name] : 'unknown';
+  return { mode, ready: mode !== 'unknown' && available };
 }
