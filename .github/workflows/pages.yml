@@ -31,16 +31,10 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci --ignore-scripts
         working-directory: web
-      # На Pages бекенда нет: под этим флагом форма переноса не принимает
-      # пароли и не зовёт /api/*, интерфейс остаётся живым для демонстрации.
-      - run: npm run build
+      - run: node --test scripts/release.test.mjs
         working-directory: web
-        env:
-          NEXT_PUBLIC_STATIC_SITE: '1'
-      # GitHub Pages не даёт выставлять свои заголовки, поэтому политику
-      # приходится класть в <meta> на каждую страницу. Когда сайт раздаёт наш
-      # Go-сервер, то же делает internal/web/static.go — там шаг не нужен.
-      - run: npm run csp
+      - name: Verify published archives, build static pages and add CSP
+        run: npm run build:static
         working-directory: web
       - run: npm run check
         working-directory: web

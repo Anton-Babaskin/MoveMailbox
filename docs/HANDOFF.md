@@ -1,5 +1,22 @@
 # Engineering handoff — 2026-12-22
 
+## Website downloads — #111, fix/111-release-downloads (2026-12-24)
+
+- Based on c29279f and main 76995d6. Resolved the CSS conflict, retaining the
+  desktop quit/retry controls and download styles. The embedded export stays
+  independent of GitHub; its download page links to the localized public page.
+- Pages now runs `npm run build:static`: fetch the latest stable release once,
+  check all five named downloads against sizes and SHA256SUMS.txt, then build
+  versioned HTML links and add CSP. No prerelease fallback or test data in Pages.
+- Passed: 16 release tests, 13 SDK/UI tests, typecheck, actionlint, go vet and
+  go test. With isolated synthetic responses, all six RU/EN/UK pages had five
+  links and matching hashes each, no password inputs; the unchanged site check
+  passed (243 URLs). Embedded export and check passed separately. npm audit
+  reported a moderate semver advisory. Docker not run locally.
+- Live GitHub returned 404 for latest stable; no public archives verified yet.
+  Next: integrate the fix into #111, then rerun Pages after an approved stable
+  release and check the actual downloads before merging. No deployment here.
+
 ## Local release: safe launch (2026-12-23)
 
 - Owner priority: finish the local version on every OS, before the hosted service.

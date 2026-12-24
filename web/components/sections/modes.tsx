@@ -25,7 +25,7 @@ export function Modes({ lang, pageTitle = false }: { lang: Lang; pageTitle?: boo
                 <li key={tick}><svg aria-hidden="true"><use href="#ck" /></svg>{tick}</li>
               ))}
             </ul>
-            <a className="go" href={href(lang, '/download')}>{t.desktop.go}<svg aria-hidden="true"><use href="#ar" /></svg></a>
+            <a className="go" href={`${href(lang, '/download')}#workspace`}>{t.desktop.go}<svg aria-hidden="true"><use href="#ar" /></svg></a>
           </article>
           <article className="card">
             <div className="ctop"><span className="ico"><svg aria-hidden="true"><use href="#dkr" /></svg></span><span className="tagr">Self-hosted</span></div>

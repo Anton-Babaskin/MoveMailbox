@@ -1,6 +1,7 @@
 /** Копия секции скачивания. Один файл на секцию — три языка рядом. */
 export const downloads = {
   ru: {
+    onSite: 'Открыть страницу загрузки на movemailbox.com',
     firstTitle: 'Первый запуск',
     firstText: 'Распакуйте архив целиком и запустите программу двойным щелчком: её страница откроется в браузере. У программы пока нет платной подписи, поэтому система один раз переспросит.',
     first: [
@@ -34,6 +35,7 @@ export const downloads = {
     docker: 'Нужен свой сервер? Есть Docker-сборка',
   },
   en: {
+    onSite: 'Open downloads on movemailbox.com',
     firstTitle: 'First start',
     firstText: 'Unpack the whole archive and double-click the program: its page opens in your browser. The program has no paid signature yet, so your system asks once.',
     first: [
@@ -67,6 +69,7 @@ export const downloads = {
     docker: 'Need your own server? There is a Docker build',
   },
   uk: {
+    onSite: 'Відкрити сторінку завантаження на movemailbox.com',
     firstTitle: 'Перший запуск',
     firstText: 'Розпакуйте архів повністю й запустіть програму подвійним клацанням: її сторінка відкриється в браузері. У програми поки немає платного підпису, тому система один раз перепитає.',
     first: [

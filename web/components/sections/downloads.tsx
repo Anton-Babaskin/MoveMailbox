@@ -1,6 +1,8 @@
 import { downloads } from '@/content/sections/downloads';
-import { downloadUrl, platforms, release } from '@/data/downloads';
-import type { Lang } from '@/i18n/config';
+import { getRelease } from '@/data/downloads';
+import { archiveName, downloadUrl, platforms } from '@/data/platforms.mjs';
+import { href, type Lang } from '@/i18n/config';
+import { SITE } from '@/lib/seo';
 
 /**
  * Прямые ссылки на файлы для каждой системы.
@@ -12,7 +14,15 @@ import type { Lang } from '@/i18n/config';
 export function Downloads({ lang, pageTitle = false }: { lang: Lang; pageTitle?: boolean }) {
   const t = downloads[lang];
   const Heading = pageTitle ? 'h1' : 'h2';
-  if (!release) return null;
+  const release = getRelease();
+  if (!release) {
+    return (
+      <section className="shell dl" id="workspace">
+        <Heading>{t.eyebrow}</Heading>
+        <a className="btn btn-p" href={SITE + href(lang, '/download')} target="_blank" rel="noreferrer">{t.onSite}</a>
+      </section>
+    );
+  }
   const { tag, files } = release;
   return (
     // Якорь workspace сохранён: на него ведут страницы маршрутов, гайдов и блога.
@@ -25,7 +35,7 @@ export function Downloads({ lang, pageTitle = false }: { lang: Lang; pageTitle?:
       <ul className="dl-list">
         {platforms.map((p) => (
           <li key={p.key}>
-            <a className="dl-item" href={downloadUrl(tag, p.key, p.ext)}>
+            <a className="dl-item" href={downloadUrl(tag, archiveName(tag, p))}>
               <svg aria-hidden="true"><use href={`#${p.icon}`} /></svg>
               <span className="dl-name"><b>{t.names[p.key]}</b><small>{t.hints[p.key]}</small></span>
               <span className="dl-act"><svg aria-hidden="true"><use href="#dl" /></svg>{t.action}
