@@ -25,7 +25,7 @@ cd web
 npm ci --ignore-scripts
 npm run export
 cd ..
-go run ./cmd/mailbox-migrator --demo --open
+go run -tags simulation ./cmd/mailbox-migrator --demo --open
 go test ./...
 go vet ./...
 python3 scripts/check-docs.py
@@ -41,7 +41,7 @@ The UI build needs Node 24; Go-only unit tests can still use the checked-in
 See [release acceptance](docs/RELEASE-CHECKLIST.md) for candidate packaging.
 
 Do not use a real mailbox unless its owner explicitly authorizes the exact test.
-Start with demo fixtures. Destructive mirror requires separate test intent and
+Start with the simulated engine or the in-memory servers of `internal/acceptance`. Destructive mirror requires separate test intent and
 a disposable destination; generic permission to test is not permission to erase.
 
 ## PR checklist

@@ -1,56 +1,49 @@
 # Getting started
 
-### Windows preview
+### Program for Windows, macOS and Linux
 
-1. Download the newest ZIP from [Releases](https://github.com/Anton-Babaskin/MoveMailbox/releases).
-2. Extract the archive completely.
-3. Run `START-DEMO.cmd` to explore the interface without contacting mail servers.
-4. For real work put `imapsync.exe` 2.314 or newer from the
-   [official Windows ZIP](https://imapsync.lamiral.info/dist/) next to
-   `movemailbox.exe` and run `START-REAL.cmd`.
+1. Download the archive for your system from [Releases](https://github.com/Anton-Babaskin/MoveMailbox/releases)
+   and unpack it completely. Keep the `engine` folder next to the program.
+2. Start `movemailbox.exe`, `MoveMailbox.app` or `movemailbox`. Its page opens in the
+   browser. Windows and macOS ask once whether to open an unsigned program;
+   `README.txt` in the archive shows the steps.
+3. Enter both mailboxes, check the connections and start the transfer.
 
-Keep the small console window open while the app is running. Diagnostics are
-written to `movemailbox.log` next to the executable. If port `8080` is used by
-another program, MoveMailbox selects a free local port. A running MoveMailbox is
-opened only when it works in the same mode; otherwise the start is refused.
-Migration history is stored in `%AppData%\MoveMailbox\movemailbox.db` by default,
-demo history in `movemailbox-demo.db` beside it.
-The database contains mailbox identifiers, status, counters and bounded logs,
-but never IMAP passwords. Use `--database` to select another location.
+The program has no window. Closing the browser tab does not stop a transfer: start the
+program again and its page shows the running or the latest one. **Quit the program** on
+the page closes it and asks first if a transfer is running.
 
-### Go demo
+imapsync is included and is checked before the page opens. If it cannot start, the
+program says why in a system dialog and stops. If port `8080` is used by another
+program, a free local port is chosen. One history file belongs to one running copy.
 
-The module requires Go 1.26 or newer and declares a reproducible Go
-toolchain in `go.mod`.
-Build the interface once with Node 24 before running the application:
+History: `movemailbox.db` in `%AppData%\MoveMailbox` (Windows),
+`~/Library/Application Support/MoveMailbox` (macOS) or `~/.config/MoveMailbox` (Linux).
+It contains mailbox identifiers, status, counters and bounded logs, never IMAP
+passwords. Use `--database` to select another location. The log `movemailbox.log` is next
+to `movemailbox.exe` on Windows, and next to the history file on other systems when the
+program is started without a terminal.
+
+### From source
+
+The module requires Go 1.26 or newer and declares a reproducible Go toolchain in
+`go.mod`. Build the interface once with Node 24, and the engine once with a C compiler
+and make (Windows downloads the author's program instead):
 
 ```bash
 cd web
 npm ci --ignore-scripts
 npm run export
 cd ..
-go run ./cmd/mailbox-migrator --demo --open
+scripts/build-engine.sh engine
+go run ./cmd/mailbox-migrator --imapsync "$PWD/engine/imapsync" --open
 ```
 
-Open <http://127.0.0.1:8080>. The demo engine does not contact external IMAP
-servers. Re-export after interface changes. Release archives and Docker images
-already embed the interface; users do not need Node.
+Without `--imapsync` the program looks for `engine/` next to itself, then for
+`imapsync` 2.314 or newer in `PATH`. Re-export after interface changes.
 
-### Real migration with imapsync
-
-Install `imapsync` 2.314 or newer (macOS: `brew install imapsync`), make sure it is
-available in `PATH`, then run the command below. The program is checked before the
-browser opens; a missing, broken or older one stops the start with instructions.
-
-```bash
-go run ./cmd/mailbox-migrator --open
-```
-
-Or pass an explicit binary path:
-
-```bash
-go run ./cmd/mailbox-migrator --imapsync /opt/imapsync/imapsync --open
-```
+Recovery drills need transfers without mail servers. Only a build with
+`-tags simulation` accepts `--demo`; the released program and image refuse it.
 
 ### Docker
 
@@ -93,11 +86,6 @@ transport security, native-process limitations and the reproducible crash drill.
 Keep `.env.hosted` as a Compose interpolation file: **do not source it into the
 API process**, which deliberately refuses to start with a worker private key.
 
-
-## Linux and macOS native archives
-
-See [native preview instructions](../scripts/README-UNIX.txt). Packages are unsigned;
-imapsync must be installed separately. The release page includes SHA256SUMS.txt.
 
 ## Advanced migration modes
 

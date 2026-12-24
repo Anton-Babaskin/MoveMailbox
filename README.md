@@ -42,8 +42,7 @@ An IMAP migration tool with a browser UI, a local client and a separate hosted w
 
 | Mode | Available today | Important |
 | :--- | :--- | :--- |
-| **Windows** | ZIP with launchers and a local browser UI | Install imapsync separately |
-| **Linux / macOS** | Native launcher with the same UI; amd64 and arm64 | Install imapsync separately |
+| **Windows, macOS, Linux** | One archive with the program, its browser UI and imapsync | Runs on your computer |
 | **Docker** | Pinned imapsync runtime and hardened Compose setup | linux/amd64; private deployment first |
 | **Hosted worker** | Separate API/worker, guest ownership and quotas | Closed pilot; public launch pending |
 
@@ -54,24 +53,21 @@ including mailbox growth during a transfer.
 
 ## Get started
 
-### Windows
+Download the archive for your system from [Releases](https://github.com/Anton-Babaskin/MoveMailbox/releases),
+unpack it completely and start the program. Its page opens in your browser.
+imapsync is included; there is nothing else to install and no console to use.
 
-[Download the newest Windows amd64 candidate](https://github.com/Anton-Babaskin/MoveMailbox/releases) → extract the ZIP → run **START-DEMO.cmd**.
+| System | Start | Needs |
+| :--- | :--- | :--- |
+| **Windows** | double-click `movemailbox.exe` | 64-bit Windows 10 or later |
+| **macOS** | double-click `MoveMailbox.app` | macOS 15 or later, Apple silicon or Intel |
+| **Linux** | run `movemailbox` | glibc 2.28 or later, x64 or ARM64 |
 
-Demo mode contacts no mail servers. For real work, install imapsync and run
-**START-REAL.cmd**. Administrator privileges are not required.
-
-### Linux & macOS
-
-Extract the matching archive from [the newest candidate release](https://github.com/Anton-Babaskin/MoveMailbox/releases), then run:
-
-```sh
-./movemailbox --demo --open=true
-```
-
-Native archives do **not** bundle imapsync. Previews are not signed/notarized.
-Compare downloads with **SHA256SUMS.txt** and inspect **BUILD-INFO.txt**.
-Checksums verify a match to the published file, not an independent publisher signature.
+The archives are not signed yet: Windows and macOS ask once whether to open the
+program. `README.txt` in each archive shows the exact steps in English, Russian and
+Ukrainian. Compare downloads with **SHA256SUMS.txt**; a checksum proves a match with
+the published file, not who published it. Releases up to v0.5.0-rc.2 were previews
+with a simulated mode and without imapsync.
 
 ### From source
 
@@ -84,13 +80,14 @@ cd web
 npm ci --ignore-scripts
 npm run export
 cd ..
-go run ./cmd/mailbox-migrator --demo --open
+go run ./cmd/mailbox-migrator --open
 ```
 
 Node 24 is needed only to build the existing interface. `npm run export` puts it
 in `internal/web/out` before Go embeds it; skipping this step produces an API-only
-build with no homepage. Open **http://127.0.0.1:8080**. For real work, install
-imapsync and omit `--demo`. Native release archives include the exported interface.
+build with no homepage. The program needs imapsync 2.314 or newer: build the bundled
+one with `scripts/build-engine.sh engine` and pass `--imapsync "$PWD/engine/imapsync"`,
+or install it yourself.
 
 ### Docker / private deployment
 
@@ -143,7 +140,7 @@ Scenario tests — **not benchmarks, certifications or an uptime guarantee**.
 | Worker disk full | Bounded tmpfs tests; no false success during pending finalization |
 | Mailbox grows after estimation | Runtime whole-message quota rejection; overshoot limitation documented |
 | Credential rotation | Drained-queue guard; mismatched keys and stale tokens fail closed |
-| Damaged or incomplete backup | Archive validation, encrypted round trip and fresh-volume demo restore |
+| Damaged or incomplete backup | Archive validation, encrypted round trip and fresh-volume restore with simulated transfers |
 
 [Pilot evidence](docs/PILOT.md) · [Backup runbook](docs/BACKUP-RUNBOOK.md) · [CI runs](https://github.com/Anton-Babaskin/MoveMailbox/actions/workflows/ci.yml)
 

@@ -6,7 +6,7 @@ There is no promised response-time SLA or production support contract.
 ## Start here
 
 1. Use the [setup guide](docs/GETTING-STARTED.md) and [configuration reference](docs/CONFIGURATION.md).
-2. Try demo mode to separate launcher/UI problems from IMAP-provider problems.
+2. Use **Check both** on the page to separate program problems from provider problems.
 3. Check the [release notes](https://github.com/Anton-Babaskin/MoveMailbox/releases)
    for the version you actually run.
 4. Search [existing issues](https://github.com/Anton-Babaskin/MoveMailbox/issues)
@@ -14,9 +14,9 @@ There is no promised response-time SLA or production support contract.
 
 ## Windows does not start
 
-Extract the ZIP completely. Run `START-DEMO-DEBUG.cmd` from the archive.
-Keep the launcher open and inspect `movemailbox.log` locally. Administrator access
-is not normally needed. Real mode requires a separately installed imapsync.
+Extract the ZIP completely and keep the `engine` folder next to `movemailbox.exe`.
+The last lines of `movemailbox.log` in the same folder say what went wrong. An
+antivirus may have removed `engine\imapsync.exe`. Administrator access is not needed.
 
 ## Connection or migration fails
 

@@ -23,13 +23,14 @@ the intended countries and business model.
 
 imapsync is a separate upstream project. Its official source identifies its
 license as NOLIMIT Public License (NLPL) and states that there are no limits on
-what may be done with the work and license:
+what may be done with the work and license. The program archives include the
+unmodified imapsync 2.314 with its licence text:
 
 - <https://imapsync.lamiral.info/LICENSE>
 - <https://github.com/imapsync/imapsync/blob/master/LICENSE>
 
 The fact that the upstream author sells official downloads and support does not
-create a commercial-use ban in that license. MoveMailbox currently builds on
+create a commercial-use ban in that license. The Docker image builds on
 the upstream Docker image `gilleslamiral/imapsync:2.319`, pinned to digest
 `sha256:161336e1a6db587bc42ea1126cfc9b6afa67ea92b408ea4c4454f7f771561aa4`.
 

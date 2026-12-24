@@ -5,11 +5,17 @@ Preview tags are immutable and are not silently promoted to stable.
 
 ## Unreleased
 
+- Archives for Windows, macOS and Linux include imapsync and start with a double click,
+  without a console or anything to install. On macOS it is `MoveMailbox.app`. The page
+  has a button that quits the program and asks first if a transfer is running.
+- The simulated mode is gone from the program and the Docker image. `--demo` is refused,
+  and a leftover `MOVEMAILBOX_DEMO=true` stops the start instead of moving real mail.
+- A new tab of the local program shows the running or the latest transfer.
 - Local launch never opens a running demo for a real migration or the reverse, and
   refuses an unknown mode. imapsync is checked for presence and version (2.314 or
   newer) before the browser opens, and health reports the engine as available only
   after such a check. One history file is used by one running copy: a second
-  start waits for it and opens it. Demo history uses its own database file.
+  start waits for it and opens it.
 - Website fonts are stored in the repository, so website and Docker builds no
   longer download them from Google. The font files themselves are unchanged.
 - Password redaction joins overlapping matches, including a password that overlaps
