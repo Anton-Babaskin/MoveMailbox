@@ -26,7 +26,7 @@ type scanRecord struct {
 }
 
 func runImapsyncProcess(ctx context.Context, cmd *exec.Cmd, request Request, emit func(Event)) (Result, error) {
-	configureProcess(cmd)
+	track := configureProcess(cmd)
 	cmd.WaitDelay = processWaitDelay
 
 	stdout, err := cmd.StdoutPipe()
@@ -42,6 +42,15 @@ func runImapsyncProcess(ctx context.Context, cmd *exec.Cmd, request Request, emi
 		cmd.Env = nil
 		return Result{}, fmt.Errorf("запуск imapsync: %w", err)
 	}
+	release, err := track()
+	if err != nil {
+		// Without tracking a later cancel could not stop the transfer.
+		cmd.Env = nil
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return Result{}, fmt.Errorf("контроль процесса imapsync: %w", err)
+	}
+	defer release()
 	// Start has copied the child environment. Drop our extra reference to the
 	// password-bearing slice immediately instead of retaining it for the job.
 	cmd.Env = nil

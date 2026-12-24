@@ -166,6 +166,19 @@ func (box *mailbox) contents(t *testing.T) []string {
 	return result
 }
 
+// settled waits until no more messages arrive and returns their total.
+func (box *mailbox) settled(app *application) int64 {
+	app.t.Helper()
+	last := int64(-1)
+	app.wait("imapsync to stop", time.Minute, func() bool {
+		previous := last
+		last = box.appends.Load()
+		time.Sleep(time.Second)
+		return previous == last
+	})
+	return last
+}
+
 type application struct {
 	t         *testing.T
 	arguments []string
@@ -358,13 +371,7 @@ func TestLocalTransferWithRealImapsync(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.finish(cancelled, "cancelled")
-	stopped := int64(-1)
-	app.wait("imapsync to stop", 30*time.Second, func() bool {
-		previous := stopped
-		stopped = receiver.appends.Load()
-		time.Sleep(500 * time.Millisecond)
-		return previous == stopped
-	})
+	stopped := receiver.settled(app)
 	if stopped >= int64(len(many)) {
 		t.Fatal("cancellation did not interrupt the transfer")
 	}
@@ -374,6 +381,9 @@ func TestLocalTransferWithRealImapsync(t *testing.T) {
 	interrupted := app.transfer(bulk, receiver)
 	app.wait("more copied messages", time.Minute, func() bool { return receiver.appends.Load() >= stopped+3 })
 	app.stop()
+	if copied := receiver.settled(app); copied >= int64(len(many)) {
+		t.Fatal("imapsync went on copying after the application was killed")
+	}
 	app.start()
 	app.finish(first.ID, "completed")
 	app.finish(cancelled, "cancelled")

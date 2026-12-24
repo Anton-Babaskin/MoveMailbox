@@ -8,7 +8,7 @@ import (
 	"syscall"
 )
 
-func configureProcess(cmd *exec.Cmd) {
+func configureProcess(cmd *exec.Cmd) func() (func(), error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {
 		if cmd.Process == nil {
@@ -18,4 +18,5 @@ func configureProcess(cmd *exec.Cmd) {
 		// not keep stdout/stderr pipes open after cancellation.
 		return processAlreadyDone(syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM))
 	}
+	return func() (func(), error) { return func() {}, nil }
 }
