@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"sync"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -20,6 +21,9 @@ import (
 func configureProcess(cmd *exec.Cmd) func() (func(), error) {
 	var mu sync.Mutex
 	var job windows.Handle
+	// MoveMailbox itself has no console; without this every start of imapsync
+	// would open a black window.
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 	cmd.Cancel = func() error {
 		if cmd.Process == nil {
 			return os.ErrProcessDone

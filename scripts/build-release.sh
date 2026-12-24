@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Build only native release archives. Call after npm run export from web/.
+# Build the release archive for the machine this runs on.
+# Needs RELEASE_TAG, GITHUB_SHA and ENGINE_DIR made by scripts/build-engine.sh.
+# Call after npm run export from web/. The archive is written to dist/.
 set -euo pipefail
 
 : "${RELEASE_TAG:?release tag required}" "${GITHUB_SHA:?full source commit required}"
@@ -9,38 +11,32 @@ if [[ "${RELEASE_TAG}" != *-* && ! -f LICENSE ]]; then
   echo 'Stable release requires an owner-approved LICENSE; use an explicit prerelease tag.' >&2
   exit 1
 fi
+: "${ENGINE_DIR:?engine directory required}"
 test -f internal/web/out/index.html
 test -d internal/web/out/_next/static
+test -s "${ENGINE_DIR}/SOURCES.txt"
+cmp "${ENGINE_DIR}/SOURCES.txt" scripts/engine.lock
 # Fail rather than mix fresh artifacts with an older/user-owned output directory.
 test ! -e dist
 test ! -L dist
 mkdir dist
-version="${RELEASE_TAG#v}"
-archives=()
-for target in windows/amd64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
-  goos="${target%/*}"
-  goarch="${target#*/}"
-  package="movemailbox-${goos}-${goarch}-${RELEASE_TAG}"
-  suffix=""
-  if [[ "${goos}" == windows ]]; then suffix=".exe"; fi
-  mkdir -p "dist/${package}/operations"
-  GOOS="${goos}" GOARCH="${goarch}" CGO_ENABLED=0 go build -mod=readonly -trimpath \
-    -ldflags="-s -w -X github.com/Anton-Babaskin/MoveMailbox/internal/api.Version=${version}" \
-    -o "dist/${package}/movemailbox${suffix}" ./cmd/mailbox-migrator
-  cp README.md SECURITY.md docs/LICENSING.md "dist/${package}/"
-  if [[ -f LICENSE ]]; then cp LICENSE "dist/${package}/"; fi
-  cp docs/WORKER.md docs/BACKUP-RUNBOOK.md "dist/${package}/operations/"
-  cp scripts/backup_archive.py scripts/backup_validation.py "dist/${package}/operations/"
-  printf 'Version: %s\nCommit: %s\nPlatform: %s\n' "${RELEASE_TAG}" "${GITHUB_SHA}" "${target}" > "dist/${package}/BUILD-INFO.txt"
-  go version -m "dist/${package}/movemailbox${suffix}" > "dist/${package}/BUILD-DEPENDENCIES.txt"
-  if [[ "${goos}" == windows ]]; then
-    cp scripts/windows/START-DEMO.cmd scripts/windows/START-DEMO-DEBUG.cmd scripts/windows/START-REAL.cmd scripts/windows/README-RU.txt "dist/${package}/"
-    (cd dist && zip -qr "${package}.zip" "${package}")
-    archives+=("${package}.zip")
-  else
-    cp scripts/README-UNIX.txt "dist/${package}/"
-    tar -czf "dist/${package}.tar.gz" -C dist "${package}"
-    archives+=("${package}.tar.gz")
-  fi
-done
-(cd dist && sha256sum "${archives[@]}" > SHA256SUMS.txt)
+
+goos="$(go env GOHOSTOS)"
+goarch="$(go env GOHOSTARCH)"
+flags="-s -w -X github.com/Anton-Babaskin/MoveMailbox/internal/api.Version=${RELEASE_TAG#v}"
+suffix=""
+if [[ "${goos}" == windows ]]; then
+  suffix=".exe"
+  # Started with a double click, so no black console window.
+  flags+=" -H=windowsgui"
+fi
+build="$(mktemp -d)"
+trap 'rm -rf "${build}"' EXIT
+GOOS="${goos}" GOARCH="${goarch}" CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="${flags}" \
+  -o "${build}/movemailbox${suffix}" ./cmd/mailbox-migrator
+# The Windows image has "python" only; elsewhere it may be missing or old.
+python=python3
+if [[ "${goos}" == windows ]]; then python=python; fi
+PYTHONUTF8=1 "${python}" scripts/package-release.py --tag "${RELEASE_TAG}" --commit "${GITHUB_SHA}" --target "${goos}/${goarch}" \
+  --binary "${build}/movemailbox${suffix}" --engine "${ENGINE_DIR}" --output dist
+ls -l dist

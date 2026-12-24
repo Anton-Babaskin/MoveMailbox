@@ -23,6 +23,11 @@ func TestValidateEnvironment(t *testing.T) {
 		{"MOVEMAILBOX_WORKER_ALLOW_HTTP", "yes", false, false},
 		{"MOVEMAILBOX_EMBEDDED_WORKER", "yes", false, false},
 		{"MM_DEMO", "no", false, false},
+		// The shipped program has no simulation: asking for one is an error.
+		{"MOVEMAILBOX_DEMO", "true", false, false},
+		{"MM_DEMO", " 1 ", false, false},
+		{"MOVEMAILBOX_DEMO", "true", true, false},
+		{"MOVEMAILBOX_DEMO", "false", false, true},
 		{"MM_MAX_CONCURRENT", "NaN", false, false},
 		{"MOVEMAILBOX_MAX_ACTIVE_PER_SESSION", "0", false, false},
 		{"MOVEMAILBOX_SESSION_REQUESTS_PER_MINUTE", "-1", false, false},

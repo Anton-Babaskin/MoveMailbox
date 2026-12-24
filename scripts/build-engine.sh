@@ -88,7 +88,7 @@ cp "${root}/scripts/engine.lock" "${output}/SOURCES.txt"
 "${perl}" -MPod::Text -e 'Pod::Text->new->parse_from_file(@ARGV)' "$(find "${output}/perl/lib" -name perlartistic.pod | head -1)" "${licenses}/Perl-Artistic.txt"
 
 # Remove what a run never needs; nothing here is loaded by imapsync.
-find "${output}/perl/bin" -type f ! -name perl -delete
+find "${output}/perl/bin" ! -type d ! -name perl -delete
 find "${output}/perl" \( -name '*.pod' -o -name '*.a' -o -name '*.h' -o -name '.packlist' -o -name 'perllocal.pod' \) -type f -delete
 find "${output}/perl" -type d \( -name man -o -name unicore-tests \) -prune -exec rm -rf {} +
 find "${output}/perl" -type d -empty -delete

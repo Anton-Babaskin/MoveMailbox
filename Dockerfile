@@ -30,9 +30,11 @@ COPY --from=web /src/web/out ./internal/web/out
 ARG VERSION=dev
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
+# Only recovery drills set GO_TAGS=simulation; see cmd/mailbox-migrator/engine_real.go.
+ARG GO_TAGS=
 RUN go test ./...
 RUN CGO_ENABLED=0 go test -c -o /out/migrator-tests ./internal/migrator
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -tags "${GO_TAGS}" \
     -ldflags="-s -w -X github.com/Anton-Babaskin/MoveMailbox/internal/api.Version=${VERSION}" \
     -o /out/movemailbox ./cmd/mailbox-migrator
 

@@ -123,7 +123,7 @@ func reusable(instance runningInstance, address, engineName string) error {
 
 func modeName(engine string) string {
 	switch engine {
-	case (migrator.DemoEngine{}).Name():
+	case "demo": // reported by a running preview release
 		return "демо, почта не переносится"
 	case (migrator.ImapsyncEngine{}).Name():
 		return "настоящий перенос"

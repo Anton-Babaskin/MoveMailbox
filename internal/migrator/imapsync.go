@@ -51,8 +51,11 @@ func (e ImapsyncEngine) resolveBinary() (string, error) {
 	}
 	executable, executableErr := os.Executable()
 	if executableErr == nil {
-		if bundled := runnableProgram(filepath.Join(filepath.Dir(executable), "engine"), name); bundled != "" {
-			return bundled, nil
+		// The second place is inside MoveMailbox.app on macOS.
+		for _, place := range []string{"engine", "../Resources/engine"} {
+			if bundled := runnableProgram(filepath.Join(filepath.Dir(executable), place), name); bundled != "" {
+				return bundled, nil
+			}
 		}
 	}
 	if resolved, err := exec.LookPath(name); err == nil {

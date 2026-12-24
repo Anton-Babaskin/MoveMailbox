@@ -1,25 +1,64 @@
 name: Native packages
-# Builds the program with its engine on every supported system and moves mail
-# between two disposable local mailboxes. Publishes nothing.
+# Builds the archives people download on every supported system, then unpacks them
+# on clean machines, starts them and moves mail between two disposable local
+# mailboxes. Publishes nothing: release.yml calls it and publishes its result.
 on:
   pull_request:
-    paths: ['.github/workflows/native.yml', 'scripts/build-engine.sh', 'scripts/engine.lock', 'internal/**', 'cmd/**', 'go.mod', 'go.sum']
+    paths: ['.github/workflows/native.yml', '.github/workflows/release.yml', 'scripts/build-engine.sh', 'scripts/engine.lock',
+            'scripts/build-release.sh', 'scripts/package-release.py', 'scripts/smoke-release.py', 'packaging/**',
+            'internal/**', 'cmd/**', 'web/**', 'sdk/**', 'go.mod', 'go.sum']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: native-${{ github.ref }}
-  cancel-in-progress: true
+  group: native-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GO_VERSION: "1.27.5"
   GOTOOLCHAIN: local
+  RELEASE_TAG: ${{ inputs.tag || 'v0.0.0-check' }}
 
 jobs:
-  transfer:
-    name: Real transfer ${{ matrix.target }}
+  interface:
+    name: Build the interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.21.0'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # The same export with the transfer form as in Docker, not the public website.
+      - name: Build and check
+        working-directory: web
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+          NEXT_PUBLIC_STATIC_SITE: '0'
+        run: |
+          npm ci --ignore-scripts
+          npm run export
+          npm run check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: interface
+          path: internal/web/out
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  package:
+    name: Package ${{ matrix.target }}
+    needs: interface
     strategy:
       fail-fast: false
       matrix:
@@ -40,29 +79,99 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: ${{ env.GO_VERSION }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: interface
+          path: internal/web/out
       - name: Build the engine
         env:
           IMAGE: ${{ matrix.image }}
         run: |
-          mkdir package
+          mkdir build
           if [[ -n "${IMAGE}" ]]; then
             docker run --rm --volume "${PWD}:/src" --workdir /src --env HOST_USER="$(id -u):$(id -g)" "${IMAGE}" \
-              bash -c 'scripts/build-engine.sh package/engine && chown -R "${HOST_USER}" package'
+              bash -c 'scripts/build-engine.sh build/engine && chown -R "${HOST_USER}" build'
           else
-            scripts/build-engine.sh package/engine
+            scripts/build-engine.sh build/engine
           fi
-      - name: Build the program
-        run: CGO_ENABLED=0 go build -trimpath -o "package/movemailbox${{ runner.os == 'Windows' && '.exe' || '' }}" ./cmd/mailbox-migrator
-      - name: Check the engine on a bare old Linux system
-        if: runner.os == 'Linux'
-        run: docker run --rm --network none --volume "${PWD}/package:/app:ro" debian:11-slim /app/engine/imapsync --version
       - name: Test Windows paths outside the code page
         if: runner.os == 'Windows'
-        run: go test -count=1 -v -run 'TestEngineOutsideCodePage|TestCheckVersion|TestResolve' ./internal/migrator
-      - name: Move mail between disposable local mailboxes
         run: |
-          directory="${RUNNER_TEMP}/Пакет с пробелом"
-          mv package "${directory}"
-          binary="${directory}/movemailbox"
-          if [[ "${RUNNER_OS}" == Windows ]]; then binary="$(cygpath -w "${directory}/movemailbox.exe")"; fi
-          MOVEMAILBOX_ACCEPTANCE_BINARY="${binary}" go test -count=1 -v -timeout 15m ./internal/acceptance
+          go build -o build/movemailbox.exe ./cmd/mailbox-migrator
+          go test -count=1 -v -run 'TestEngineOutsideCodePage|TestCheckVersion|TestResolve' ./internal/migrator
+      - name: Build the archive
+        run: ENGINE_DIR=build/engine scripts/build-release.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  checksums:
+    name: Collect five archives
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+      - name: Record checksums
+        run: |
+          cd dist
+          sha256sum -- *.zip *.tar.gz | tee SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -eq 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-release
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  acceptance:
+    name: Real transfer ${{ matrix.target }}
+    needs: checksums
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: windows-amd64, os: windows-2025 }
+          - { target: darwin-arm64, os: macos-15 }
+          - { target: darwin-amd64, os: macos-15-intel }
+          - { target: linux-amd64, os: ubuntu-24.04 }
+          - { target: linux-arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-release
+          path: dist
+      - name: Verify the archives, unpack and start this one
+        id: unpacked
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          python=python3
+          if [[ "${RUNNER_OS}" == Windows ]]; then python=python; fi
+          "${python}" scripts/smoke-release.py --dist dist --tag "${RELEASE_TAG}" --commit "${GITHUB_SHA}" \
+            --unpack "${RUNNER_TEMP}/Пакет с пробелом" --desktop
+      - name: Check the engine on a bare old Linux system
+        if: runner.os == 'Linux'
+        env:
+          PROGRAM: ${{ steps.unpacked.outputs.program }}
+        run: docker run --rm --network none --volume "$(dirname "${PROGRAM}"):/app:ro" debian:11-slim /app/engine/imapsync --version
+      - name: Move mail between disposable local mailboxes
+        env:
+          MOVEMAILBOX_ACCEPTANCE_BINARY: ${{ steps.unpacked.outputs.program }}
+        run: go test -count=1 -v -timeout 15m ./internal/acceptance

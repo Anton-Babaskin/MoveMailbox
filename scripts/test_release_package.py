@@ -28,13 +28,15 @@ class ReleasePackageTests(unittest.TestCase):
         target = "windows/amd64"
         root = release.package_name(TAG, target)
         files = {name: b"instructions" for name in release.REQUIRED}
-        files.update({name: b"launcher" for name in
-                      ("START-DEMO.cmd", "START-DEMO-DEBUG.cmd", "START-REAL.cmd", "README-RU.txt")})
+        files["engine/imapsync.exe"] = b"fixture only, not an executable"
+        files["engine/licenses/imapsync.txt"] = b"licence"
+        files["engine/SOURCES.txt"] = Path(__file__).with_name("engine.lock").read_bytes()
         files["movemailbox.exe"] = b"fixture only, not an executable"
-        files["BUILD-INFO.txt"] = f"Version: {TAG}\nCommit: {COMMIT}\nPlatform: {target}\n".encode()
-        files["BUILD-DEPENDENCIES.txt"] = b"github.com/Anton-Babaskin/MoveMailbox modernc.org/sqlite GOOS=windows GOARCH=amd64"
+        files["docs/BUILD-INFO.txt"] = f"Version: {TAG}\nCommit: {COMMIT}\nPlatform: {target}\n".encode()
+        files["docs/BUILD-DEPENDENCIES.txt"] = b"github.com/Anton-Babaskin/MoveMailbox modernc.org/sqlite GOOS=windows GOARCH=amd64"
         if changes:
             files.update(changes)
+            files = {name: data for name, data in files.items() if data is not None}
         path = self.directory / (root + ".zip")
         with zipfile.ZipFile(path, "w") as archive:
             for name, data in files.items():
@@ -48,14 +50,21 @@ class ReleasePackageTests(unittest.TestCase):
             release.validate_package(path, TAG, "b" * 40, "windows/amd64")
 
     def test_reject_runtime_files_and_traversal(self):
-        for name in ("history.db", ".env", "../secret"):
+        for name in ("history.db", ".env", "../secret", "START-DEMO.cmd", "engine/movemailbox.log",
+                     "engine/lib/.env", "docs/licenses/../../secret"):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 release.validate_package(self.make_zip({name: b"unwanted"}), TAG, COMMIT, "windows/amd64")
 
     def test_reject_wrong_platform_metadata(self):
-        path = self.make_zip({"BUILD-DEPENDENCIES.txt": b"GOOS=linux GOARCH=arm64"})
+        path = self.make_zip({"docs/BUILD-DEPENDENCIES.txt": b"GOOS=linux GOARCH=arm64"})
         with self.assertRaises(ValueError):
             release.validate_package(path, TAG, COMMIT, "windows/amd64")
+
+    def test_reject_missing_or_foreign_engine(self):
+        for changes in ({"engine/imapsync.exe": None}, {"engine/licenses/imapsync.txt": None},
+                        {"engine/SOURCES.txt": b"imapsync https://example.test/other 00"}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                release.validate_package(self.make_zip(changes), TAG, COMMIT, "windows/amd64")
 
     def test_reject_duplicate_members_and_symlinks(self):
         path = self.make_zip()

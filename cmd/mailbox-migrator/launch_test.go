@@ -115,7 +115,18 @@ func TestLaunchRefusesUnsafeStart(t *testing.T) {
 	}
 	stop()
 
+	// The shipped program cannot simulate, and does not start a real transfer
+	// for someone who asked for a simulation.
+	if output := run("--demo"); !strings.Contains(output, "not defined: -demo") || strings.Contains(output, "запущен:") {
+		t.Errorf("shipped program with --demo: %s", output)
+	}
+	shipped := binary
+	binary = filepath.Join(t.TempDir(), "movemailbox-simulation.exe")
+	if output, err := exec.Command("go", "build", "-tags=simulation", "-o", binary, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, output)
+	}
 	instance, stop = serve("--demo")
+	binary = shipped
 	defer stop()
 	if instance.Engine != "demo" {
 		t.Fatalf("demo reports %+v", instance)
