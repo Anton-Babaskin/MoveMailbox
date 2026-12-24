@@ -213,6 +213,9 @@ func minimalPath() string {
 }
 
 func (app *application) stop() {
+	if app.command == nil || app.command.Process == nil {
+		return
+	}
 	_ = app.command.Process.Kill()
 	_ = app.command.Wait()
 }
@@ -303,13 +306,13 @@ func TestLocalTransferWithRealImapsync(t *testing.T) {
 	}
 	directory := t.TempDir()
 	app := &application{t: t, output: &bytes.Buffer{}, arguments: []string{binary, "--open=false", "--database=" + filepath.Join(directory, "history.db")}}
-	app.start()
 	defer func() {
 		app.stop()
 		if t.Failed() {
 			t.Logf("application log:\n%s", app.output)
 		}
 	}()
+	app.start()
 
 	date := time.Date(2024, 2, 29, 10, 30, 0, 0, time.UTC)
 	mails := []mail{
