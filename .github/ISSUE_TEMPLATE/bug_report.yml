@@ -20,7 +20,6 @@ body:
     attributes:
       label: Deployment
       options:
-        - Local demo
         - Local real migration
         - Docker private deployment
         - Separate hosted API and worker

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Real ENOSPC drill in an 8 MiB Docker tmpfs; demo by default.
+"""Real ENOSPC drill in an 8 MiB Docker tmpfs; simulated by default.
+
+The default needs an image built with --build-arg GO_TAGS=simulation.
 
 Opt-in --real-imap pauses after a native copy, before worker finalization.
 Requires authorized disposable MM_* accounts; does not delete mail.

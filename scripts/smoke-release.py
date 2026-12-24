@@ -99,7 +99,9 @@ def validate_package(path, tag, commit, target):
     if required - files.keys():
         raise ValueError("release is missing: " + ", ".join(sorted(required - files.keys())))
     for name in files.keys() - required - {"LICENSE.txt"}:
-        inside = name.startswith(engine) and not RUNTIME_DATA.search(name[len(engine):])
+        # The public list of trusted certificate authorities is the one PEM file.
+        inside = name.startswith(engine) and (name.endswith("/Mozilla/CA/cacert.pem") or
+                                              not RUNTIME_DATA.search(name[len(engine):]))
         if not inside and not re.fullmatch(r"docs/licenses/[A-Za-z0-9_][A-Za-z0-9_.-]*", name):
             raise ValueError("release contains an unexpected file (possibly runtime data): " + name)
     if files[engine + "SOURCES.txt"][0] != Path(__file__).with_name("engine.lock").read_bytes():

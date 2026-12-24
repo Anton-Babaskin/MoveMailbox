@@ -90,7 +90,7 @@ cp "${root}/scripts/engine.lock" "${output}/SOURCES.txt"
 # Remove what a run never needs; nothing here is loaded by imapsync.
 find "${output}/perl/bin" ! -type d ! -name perl -delete
 find "${output}/perl" \( -name '*.pod' -o -name '*.a' -o -name '*.h' -o -name '.packlist' -o -name 'perllocal.pod' \) -type f -delete
-find "${output}/perl" -type d \( -name man -o -name unicore-tests \) -prune -exec rm -rf {} +
+find "${output}/perl" -type d \( -name man -o -name unicore-tests -o -name .meta \) -prune -exec rm -rf {} +
 find "${output}/perl" -type d -empty -delete
 
 cat > "${output}/imapsync" <<'LAUNCHER'
