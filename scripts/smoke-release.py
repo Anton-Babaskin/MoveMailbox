@@ -114,6 +114,8 @@ def validate_package(path, tag, commit, target):
                      "GOOS=" + target.split("/")[0], "GOARCH=" + target.split("/")[1]):
         if required not in dependencies:
             raise ValueError("binary build metadata does not match platform/dependencies")
+    if "vcs.modified=true" in dependencies:
+        raise ValueError("the program was built from changed sources")
     if not target.startswith("windows/") and not (files[binary][1] and files[launcher][1]):
         raise ValueError("the program or its engine is not executable")
     return files

@@ -1,4 +1,5 @@
-* text=auto
+# The same bytes on every system: archives and checksums must not depend on it.
+* text=auto eol=lf
 *.cmd text eol=crlf
 *.go text eol=lf
 *.js text eol=lf

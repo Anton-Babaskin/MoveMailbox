@@ -60,6 +60,12 @@ class ReleasePackageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.validate_package(path, TAG, COMMIT, "windows/amd64")
 
+    def test_reject_changed_sources(self):
+        path = self.make_zip({"docs/BUILD-DEPENDENCIES.txt": b"github.com/Anton-Babaskin/MoveMailbox modernc.org/sqlite "
+                                                             b"GOOS=windows GOARCH=amd64 vcs.modified=true"})
+        with self.assertRaises(ValueError):
+            release.validate_package(path, TAG, COMMIT, "windows/amd64")
+
     def test_reject_missing_or_foreign_engine(self):
         for changes in ({"engine/imapsync.exe": None}, {"engine/licenses/imapsync.txt": None},
                         {"engine/SOURCES.txt": b"imapsync https://example.test/other 00"}):

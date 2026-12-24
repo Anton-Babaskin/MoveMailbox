@@ -87,20 +87,18 @@ jobs:
         env:
           IMAGE: ${{ matrix.image }}
         run: |
-          mkdir build
           if [[ -n "${IMAGE}" ]]; then
             docker run --rm --volume "${PWD}:/src" --workdir /src --env HOST_USER="$(id -u):$(id -g)" "${IMAGE}" \
-              bash -c 'scripts/build-engine.sh build/engine && chown -R "${HOST_USER}" build'
+              bash -c 'scripts/build-engine.sh engine && chown -R "${HOST_USER}" engine'
           else
-            scripts/build-engine.sh build/engine
+            scripts/build-engine.sh engine
           fi
       - name: Test Windows paths outside the code page
         if: runner.os == 'Windows'
         run: |
-          go build -o build/movemailbox.exe ./cmd/mailbox-migrator
           go test -count=1 -v -run 'TestEngineOutsideCodePage|TestCheckVersion|TestResolve' ./internal/migrator
       - name: Build the archive
-        run: ENGINE_DIR=build/engine scripts/build-release.sh
+        run: ENGINE_DIR=engine scripts/build-release.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.target }}
