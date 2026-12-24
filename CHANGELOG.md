@@ -21,6 +21,9 @@ Preview tags are immutable and are not silently promoted to stable.
 - Password redaction joins overlapping matches, including a password that overlaps
   itself, so no fragment stays in migration logs next to a mask. Worker messages
   are no longer cut in the middle of a UTF-8 character.
+- Accepting a job no longer holds the shared job lock while the worker stores its
+  credentials, so a slow worker does not delay other visitors at that point.
+  Credentials staged by an unsuccessful request are removed from the worker.
 - Public target policy rejects IPv6 forms that can embed an internal IPv4
   address (NAT64, 6to4, Teredo, IPv4-compatible), zoned addresses, `0.0.0.0/8`
   and other special-purpose ranges. Environments that depend on DNS64/NAT64
@@ -35,6 +38,8 @@ Preview tags are immutable and are not silently promoted to stable.
   advisories reported by govulncheck for 1.27.3. No application code changes.
 - Unexpected job manager errors return HTTP 500 `internal.error` with a fixed text
   instead of 400 with internal details. Known error codes are unchanged.
+- Closing the application or a failure without a result keeps the last observed
+  message and byte counters in history instead of resetting them to zero.
 
 ## v0.5.0-rc.2 — 2026-10-23
 
