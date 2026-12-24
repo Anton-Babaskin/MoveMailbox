@@ -27,6 +27,8 @@ function PresetSelect({ label, auto, manual }: { label: string; auto: string; ma
   );
 }
 
+/* Пароли и кнопки закрыты уже в разметке: открывает их только код, когда
+   программа подтвердила известный режим и готовый движок (lib/workspace.ts). */
 export function Workspace({ lang }: { lang: Lang }) {
   const t = workspace[lang];
   // Подписи кнопок, которые код меняет по ходу работы, живут в runtime-словаре:
@@ -89,8 +91,8 @@ export function Workspace({ lang }: { lang: Lang }) {
               <label className="f"><span>{t.loginLabel}</span>
                 <input placeholder={t.loginPlaceholder} spellCheck="false" autoCapitalize="none" /></label>
               <label className="f"><span>{t.passwordLabel}</span>
-                <span className="pw"><input type="password" placeholder={STATIC_SITE ? t.staticPasswordPlaceholder : t.passwordPlaceholder} disabled={STATIC_SITE} autoComplete="off" />
-                  <button type="button" data-pw aria-label={t.showPassword} disabled={STATIC_SITE}>
+                <span className="pw"><input type="password" placeholder={STATIC_SITE ? t.staticPasswordPlaceholder : t.passwordPlaceholder} disabled autoComplete="off" />
+                  <button type="button" data-pw aria-label={t.showPassword} disabled>
                     <svg aria-hidden="true"><use href="#ey" /></svg><b data-pw-label>{t.pwShow}</b>
                   </button></span></label>
               <details className="adv">
@@ -109,7 +111,7 @@ export function Workspace({ lang }: { lang: Lang }) {
               <canvas id="flow" aria-hidden="true"></canvas>
               <div className="mid-in">
                 <button className="knob" type="button" id="swap" title={t.swap} aria-label={t.swap}><svg aria-hidden="true"><use href="#sw" /></svg></button>
-                <button className="btn btn-g mid-check" type="button" id="checkBoth" disabled={STATIC_SITE}>
+                <button className="btn btn-g mid-check" type="button" id="checkBoth" disabled>
                   <svg aria-hidden="true" style={{ width: '15px', height: '15px' }}><use href="#ck" /></svg>{t.checkBoth}
                 </button>
                 <div className="mid-links">
@@ -131,8 +133,8 @@ export function Workspace({ lang }: { lang: Lang }) {
               <label className="f"><span>{t.loginLabel}</span>
                 <input placeholder={t.loginPlaceholder} spellCheck="false" autoCapitalize="none" /></label>
               <label className="f"><span>{t.passwordLabel}</span>
-                <span className="pw"><input type="password" placeholder={STATIC_SITE ? t.staticPasswordPlaceholder : t.passwordPlaceholder} disabled={STATIC_SITE} autoComplete="off" />
-                  <button type="button" data-pw aria-label={t.showPassword} disabled={STATIC_SITE}>
+                <span className="pw"><input type="password" placeholder={STATIC_SITE ? t.staticPasswordPlaceholder : t.passwordPlaceholder} disabled autoComplete="off" />
+                  <button type="button" data-pw aria-label={t.showPassword} disabled>
                     <svg aria-hidden="true"><use href="#ey" /></svg><b data-pw-label>{t.pwShow}</b>
                   </button></span></label>
               <details className="adv">
@@ -154,7 +156,7 @@ export function Workspace({ lang }: { lang: Lang }) {
               по важности блок, каким они выглядели, стоя с ним в один ряд. */}
           <div className="launch">
             <div className="acts">
-              <button className="btn btn-p btn-lg" id="start" disabled={STATIC_SITE}><svg aria-hidden="true" style={{ width: '17px', height: '17px' }}><use href="#pl" /></svg>{t.start}</button>
+              <button className="btn btn-p btn-lg" id="start" disabled><svg aria-hidden="true" style={{ width: '17px', height: '17px' }}><use href="#pl" /></svg>{t.start}</button>
               <button className="btn btn-stop" id="stop" disabled><svg aria-hidden="true" style={{ width: '15px', height: '15px' }}><use href="#sq" /></svg>{t.stop}</button>
             </div>
             <div className="assure">
@@ -173,7 +175,7 @@ export function Workspace({ lang }: { lang: Lang }) {
               <summary><span className="sn">03</span><b>{t.foldersTitle}</b><span className="sum" id="fsum">{t.foldersSum}</span><svg aria-hidden="true" className="chev"><use href="#cv" /></svg></summary>
               <div className="drop-in">
                 <div className="fbar">
-                  <button className="btn btn-g" type="button" id="floadBtn" disabled={STATIC_SITE}>
+                  <button className="btn btn-g" type="button" id="floadBtn" disabled>
                     <svg aria-hidden="true" style={{ width: '15px', height: '15px' }}><use href="#cv" /></svg>{rt.foldersLoad}
                   </button>
                   <button className="btn btn-g" type="button" id="fallBtn" hidden>{rt.selectNone}</button>
