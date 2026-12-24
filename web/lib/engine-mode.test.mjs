@@ -20,6 +20,7 @@ test('known programs are recognised and follow availability', () => {
 test('anything unknown, mixed or incomplete stays closed', () => {
   for (const value of [null, undefined, '', {}, [], health('unknown', 'in-process'), health('imapsync', 'remote-worker'),
     health('imapsync-remote-worker', 'in-process'), health('imapsync'), health(undefined, 'in-process'), health('toString', ''),
+    health(['imapsync'], 'in-process'), health('imapsync', ['in-process']), health('imapsync', 'in-process', { status: ['ok'] }),
     health('imapsync', 'in-process', { status: 'starting' }), health('imapsync', 'in-process', { status: undefined }),
     health('imapsync', 'in-process', { available: 'true' }), health('imapsync', 'in-process', { available: undefined })]) {
     assert.deepEqual(engineMode(value), { mode: 'unknown', ready: false }, JSON.stringify(value));
