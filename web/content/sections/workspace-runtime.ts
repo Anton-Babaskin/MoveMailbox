@@ -32,6 +32,9 @@ export const workspaceRuntime = {
     confirmTextB: ' в новом. Включайте только если понимаете, зачем это вам.',
     confirmAck: 'Я понимаю, что письма в ящике назначения будут удалены, и у меня есть резервная копия',
     confirmNo: 'Оставить безопасный режим',
+    confirmFolders: 'Папки',
+    confirmSubfolder: 'Подпапка назначения',
+    confirmStale: 'Параметры переноса изменились после подтверждения строгого зеркала. Задание не отправлено. Подтвердите удаление ещё раз или запустите обычное копирование.',
     confirmYes: 'Включить зеркало',
 
     startDefault: 'Запустить перенос',
@@ -146,6 +149,9 @@ export const workspaceRuntime = {
     confirmTextB: ' in the new one. Turn this on only if you know why you need it.',
     confirmAck: 'I understand that messages in the destination mailbox will be deleted, and I have a backup',
     confirmNo: 'Keep the safe mode',
+    confirmFolders: 'Folders',
+    confirmSubfolder: 'Destination subfolder',
+    confirmStale: 'The transfer settings changed after you confirmed the strict mirror. Nothing was sent. Confirm the deletion again or start an ordinary copy.',
     confirmYes: 'Enable the mirror',
 
     startDefault: 'Start the transfer',
@@ -260,6 +266,9 @@ export const workspaceRuntime = {
     confirmTextB: ' у новій. Вмикайте лише якщо розумієте, навіщо це вам.',
     confirmAck: 'Я розумію, що листи у скриньці призначення буде видалено, і в мене є резервна копія',
     confirmNo: 'Залишити безпечний режим',
+    confirmFolders: 'Папки',
+    confirmSubfolder: 'Підпапка призначення',
+    confirmStale: 'Параметри перенесення змінилися після підтвердження суворого дзеркала. Завдання не надіслано. Підтвердьте видалення ще раз або запустіть звичайне копіювання.',
     confirmYes: 'Увімкнути дзеркало',
 
     startDefault: 'Запустити перенесення',

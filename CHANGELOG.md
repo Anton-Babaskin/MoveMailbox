@@ -22,6 +22,9 @@ Preview tags are immutable and are not silently promoted to stable.
   address (NAT64, 6to4, Teredo, IPv4-compatible), zoned addresses, `0.0.0.0/8`
   and other special-purpose ranges. Environments that depend on DNS64/NAT64
   are not supported in public mode.
+- Strict mirror consent covers one run of exactly the confirmed plan: mailboxes,
+  folders, subfolder and mode are shown before confirming and checked again before
+  sending. Any change or a repeated run needs a new confirmation.
 - Build toolchain updated to Go 1.27.5: fixes five reachable standard-library
   advisories reported by govulncheck for 1.27.3. No application code changes.
 - Unexpected job manager errors return HTTP 500 `internal.error` with a fixed text
