@@ -39,28 +39,48 @@ func (e ImapsyncEngine) Available() bool {
 	return err == nil && imapsyncChecks.usable(binary, time.Now)
 }
 
+// resolveBinary prefers the engine shipped with the application. Another copy in
+// PATH may be older or broken; an explicit path always wins over both.
 func (e ImapsyncEngine) resolveBinary() (string, error) {
 	name := e.binary()
-	if resolved, err := exec.LookPath(name); err == nil {
-		return resolved, nil
+	if filepath.Base(name) != name {
+		if resolved, err := exec.LookPath(name); err == nil {
+			return resolved, nil
+		}
+		return "", fmt.Errorf("исполняемый файл %q не найден", name)
 	}
-
-	if filepath.Base(name) == name {
-		if executable, err := os.Executable(); err == nil {
-			candidates := []string{name}
-			if runtime.GOOS == "windows" && filepath.Ext(name) == "" {
-				candidates = append(candidates, name+".exe")
-			}
-			for _, candidateName := range candidates {
-				candidate := filepath.Join(filepath.Dir(executable), candidateName)
-				if program, err := exec.LookPath(candidate); err == nil {
-					return program, nil // exists and may be executed
-				}
+	executable, executableErr := os.Executable()
+	if executableErr == nil {
+		// The second place is inside MoveMailbox.app on macOS.
+		for _, place := range []string{"engine", "../Resources/engine"} {
+			if bundled := runnableProgram(filepath.Join(filepath.Dir(executable), place), name); bundled != "" {
+				return bundled, nil
 			}
 		}
 	}
-
+	if resolved, err := exec.LookPath(name); err == nil {
+		return resolved, nil
+	}
+	if executableErr == nil {
+		if adjacent := runnableProgram(filepath.Dir(executable), name); adjacent != "" {
+			return adjacent, nil
+		}
+	}
 	return "", fmt.Errorf("исполняемый файл %q не найден", name)
+}
+
+// runnableProgram returns the path only if the file exists and may be executed.
+func runnableProgram(directory, name string) string {
+	candidates := []string{name}
+	if runtime.GOOS == "windows" && filepath.Ext(name) == "" {
+		candidates = []string{name + ".exe"}
+	}
+	for _, candidate := range candidates {
+		if path, err := exec.LookPath(filepath.Join(directory, candidate)); err == nil {
+			return path
+		}
+	}
+	return ""
 }
 
 func (e ImapsyncEngine) TestConnection(ctx context.Context, endpoint Endpoint, emit func(Event)) error {
@@ -96,8 +116,12 @@ func (e ImapsyncEngine) Migrate(ctx context.Context, request Request, emit func(
 		return Result{}, errors.New("imapsync не найден; установите его или запустите приложение в Docker")
 	}
 
-	cmd := exec.CommandContext(ctx, binary, buildExecutionArgs(ctx, request)...)
-	cmd.Env = imapsyncEnvironment(os.Environ(), request.Source.Password, request.Destination.Password)
+	program, extra, err := startableEngine(binary)
+	if err != nil {
+		return Result{}, err
+	}
+	cmd := exec.CommandContext(ctx, program, buildExecutionArgs(ctx, request)...)
+	cmd.Env = imapsyncEnvironment(append(os.Environ(), extra...), request.Source.Password, request.Destination.Password)
 	return runImapsyncProcess(ctx, cmd, request, emit)
 }
 

@@ -107,6 +107,8 @@ export function createGuestClient({ fetch: request = globalThis.fetch,
     get,
     // The API guard requires JSON Content-Type on every POST, including cancel.
     cancel: id => post(jobPath(id) + '/cancel', {}),
+    // Only the program on the user's own computer offers it (health.canQuit).
+    quit: (stopTransfers = false) => post('/api/quit', { stopTransfers }),
     watch,
   };
 }

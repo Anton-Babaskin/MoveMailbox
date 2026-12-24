@@ -76,7 +76,6 @@ services:
       # Container termination kills all imapsync children before the next start.
       MOVEMAILBOX_WORKER_RECOVER_INTERRUPTED: "true"
       MOVEMAILBOX_WORKER_LEASE_TTL: ${MOVEMAILBOX_WORKER_LEASE_TTL:-30s}
-      MOVEMAILBOX_DEMO: ${MOVEMAILBOX_DEMO:-false}
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777,noexec,nosuid,nodev

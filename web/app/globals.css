@@ -434,14 +434,12 @@ details.adv[open]>summary svg.chev{transform:rotate(180deg)}
   border-right:1.8px solid var(--ink-3);border-bottom:1.8px solid var(--ink-3);
   transform:rotate(45deg);pointer-events:none;transition:.18s}
 .f-preset:focus-within::after{border-color:var(--acc)}
-/* Полоса «онлайн-перенос ещё не запущен». Это статус всей формы, а не
-   заметка сбоку, поэтому она идёт во всю ширину карточки над полями и
-   отделена линией — её видно раньше, чем человек начнёт печатать. */
-.ws-mode{display:flex;gap:10px;align-items:center;margin:0;padding:13px 20px;border-bottom:1px solid var(--line);
+/* Статус движка и управление локальной программой. */
+.ws-mode{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0;padding:13px 20px;border-bottom:1px solid var(--line);
   background:var(--acc-soft);font-size:.9rem;line-height:1.5;color:var(--ink-2)}
-.ws-mode[hidden],.mon-simulated[hidden]{display:none}
+.ws-mode[hidden],.ws-mode [hidden],.mon-simulated[hidden]{display:none}
 .ws-mode svg{width:18px;height:18px;flex:none;color:var(--acc)}
-.ws-mode span{flex:1}
+.ws-mode span{flex:1 1 220px}
 .ws-mode.warn,.mon-simulated{background:var(--warn-soft);color:var(--ink);font-weight:600}
 .ws-mode.warn svg{color:var(--warn)}
 .mon-simulated{margin:0;padding:10px 20px;font-size:.86rem}

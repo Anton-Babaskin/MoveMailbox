@@ -8,7 +8,6 @@
 | `--max-jobs` | `MOVEMAILBOX_MAX_JOBS` | `256` | queued and retained jobs |
 | `--history-ttl` | `MOVEMAILBOX_HISTORY_TTL` | `24h` | completed-job history retention |
 | `--database` | `MOVEMAILBOX_DATABASE` | platform default | SQLite history path; use `off` for memory-only history |
-| `--demo` | `MOVEMAILBOX_DEMO` | `false` | use the safe simulated engine |
 | `--open` | `MOVEMAILBOX_OPEN_BROWSER` | `true` | open the default browser |
 | `--allowed-hosts` | `MOVEMAILBOX_ALLOWED_HOSTS` | empty | additional exact HTTP `Host` values |
 | `--public` | `MOVEMAILBOX_PUBLIC_MODE` | `false` | protected guest sessions behind HTTPS |

@@ -45,5 +45,5 @@ func validateEnvironment(workerService bool, lookup func(string) string) error {
 			}
 		}
 	}
-	return nil
+	return checkSimulation(lookup)
 }

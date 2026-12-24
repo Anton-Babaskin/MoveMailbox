@@ -67,6 +67,7 @@ function TransferForm({ lang }: { lang: Lang }) {
             <svg aria-hidden="true"><use href="#al" /></svg>
             <span id="wsModeText"></span>
             <button className="btn btn-g" type="button" id="wsModeRetry" hidden>{rt.modeRetry}</button>
+            <button className="btn btn-g" type="button" id="wsQuit" hidden>{rt.quit}</button>
           </div>
 
           <div className="panes">

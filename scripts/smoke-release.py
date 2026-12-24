@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Validate release archives and exercise the native packaged demo, offline.
+"""Validate the release archives, unpack this system's one and start it.
 
-Runs only the selected host-compatible binary on loopback, in a fresh temporary
-directory. Never contacts IMAP, opens a browser or modifies an installed copy.
+The program runs on loopback and contacts no mail server; the real transfer is a
+separate step (internal/acceptance) on the directory unpacked here. --desktop also
+starts it the way a double click does, with the history of the current user, so
+it is meant for disposable CI machines only.
 """
 
 import argparse
@@ -13,7 +15,6 @@ import os
 from pathlib import Path, PurePosixPath
 import platform
 import re
-import secrets
 import socket
 import stat
 import subprocess
@@ -26,9 +27,19 @@ import zipfile
 
 TARGETS = ("windows/amd64", "linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64")
 MAX_UNPACKED = 512 * 1024 * 1024
-REQUIRED = {"README.md", "SECURITY.md", "LICENSING.md", "BUILD-INFO.txt",
-            "BUILD-DEPENDENCIES.txt", "operations/WORKER.md", "operations/BACKUP-RUNBOOK.md",
-            "operations/backup_archive.py", "operations/backup_validation.py"}
+MAX_FILES = 4000
+APP = "MoveMailbox.app/Contents/"
+REQUIRED = {"README.txt", "docs/SECURITY.md", "docs/LICENSING.md", "docs/THIRD_PARTY_NOTICES.md",
+            "docs/BUILD-INFO.txt", "docs/BUILD-DEPENDENCIES.txt", "docs/licenses/Go-LICENSE"}
+RUNTIME_DATA = re.compile(r"(^|/)\.|\.(db|db-wal|db-shm|sqlite|log|lock|address|env|pem|key)$", re.IGNORECASE)
+
+
+def layout(target):
+    """Return the program, the engine directory and other files of one platform."""
+    if target.startswith("darwin/"):
+        return APP + "MacOS/movemailbox", APP + "Resources/engine/", {
+            APP + "Info.plist", APP + "Resources/MoveMailbox.icns", APP + "_CodeSignature/CodeResources"}
+    return "movemailbox.exe" if target.startswith("windows/") else "movemailbox", "engine/", set()
 
 
 def package_name(tag, target):
@@ -47,7 +58,7 @@ def inventory(path, root):
         if "\\" in name or not parts or parts[0] != root or ".." in parts or name.startswith("/"):
             raise ValueError("archive path outside expected package")
         relative = "/".join(parts[1:])
-        if not relative or relative in files or len(files) >= 64 or size < 0:
+        if not relative or relative in files or len(files) >= MAX_FILES or size < 0:
             raise ValueError("invalid, duplicate or excessive archive members")
         total += size
         if total > MAX_UNPACKED:
@@ -82,25 +93,40 @@ def validate_package(path, tag, commit, target):
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("expected full source commit")
     files = inventory(path, package_name(tag, target))
-    binary = "movemailbox.exe" if target.startswith("windows/") else "movemailbox"
-    platform_files = ({"START-DEMO.cmd", "START-DEMO-DEBUG.cmd", "START-REAL.cmd", "README-RU.txt"}
-                      if target.startswith("windows/") else {"README-UNIX.txt"})
-    if not REQUIRED | platform_files | {binary} <= files.keys():
-        raise ValueError("release is missing executable, instructions or build evidence")
-    allowed = REQUIRED | platform_files | {binary, "LICENSE"}
-    if files.keys() - allowed:
-        raise ValueError("release contains unexpected files (possibly runtime data)")
+    binary, engine, platform_files = layout(target)
+    launcher = engine + ("imapsync.exe" if target.startswith("windows/") else "imapsync")
+    required = REQUIRED | platform_files | {binary, launcher, engine + "SOURCES.txt", engine + "licenses/imapsync.txt"}
+    if required - files.keys():
+        raise ValueError("release is missing: " + ", ".join(sorted(required - files.keys())))
+    for name in files.keys() - required - {"LICENSE.txt"}:
+        # The public list of trusted certificate authorities is the one PEM file.
+        inside = name.startswith(engine) and (name.endswith("/Mozilla/CA/cacert.pem") or
+                                              not RUNTIME_DATA.search(name[len(engine):]))
+        if not inside and not re.fullmatch(r"docs/licenses/[A-Za-z0-9_][A-Za-z0-9_.-]*", name):
+            raise ValueError("release contains an unexpected file (possibly runtime data): " + name)
+    if files[engine + "SOURCES.txt"][0] != Path(__file__).with_name("engine.lock").read_bytes():
+        raise ValueError("the engine was not built from the locked sources")
     expected = f"Version: {tag}\nCommit: {commit}\nPlatform: {target}\n"
-    if files["BUILD-INFO.txt"][0].decode() != expected:
+    if files["docs/BUILD-INFO.txt"][0].decode() != expected:
         raise ValueError("release identity does not match tag, commit and platform")
-    dependencies = files["BUILD-DEPENDENCIES.txt"][0].decode()
+    dependencies = files["docs/BUILD-DEPENDENCIES.txt"][0].decode()
     for required in ("github.com/Anton-Babaskin/MoveMailbox", "modernc.org/sqlite",
                      "GOOS=" + target.split("/")[0], "GOARCH=" + target.split("/")[1]):
         if required not in dependencies:
             raise ValueError("binary build metadata does not match platform/dependencies")
-    if not target.startswith("windows/") and not files[binary][1]:
-        raise ValueError("Unix binary is not executable")
-    return files[binary][0]
+    if "vcs.modified=true" in dependencies:
+        raise ValueError("the program was built from changed sources")
+    if not target.startswith("windows/") and not (files[binary][1] and files[launcher][1]):
+        raise ValueError("the program or its engine is not executable")
+    return files
+
+
+def unpack(files, directory):
+    for name, (data, executable) in files.items():
+        path = directory.joinpath(*name.split("/"))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        path.chmod(0o755 if executable else 0o644)
 
 
 def verify_checksums(directory, tag):
@@ -132,15 +158,11 @@ class Assets(HTMLParser):
                 self.paths.add(value)
 
 
-def smoke(binary_data, tag, directory):
-    executable = directory / ("movemailbox.exe" if os.name == "nt" else "movemailbox")
-    executable.write_bytes(binary_data)
-    executable.chmod(0o700)
+def smoke(executable, tag, directory):
     database = directory / "history.db"
     environment = {k: v for k, v in os.environ.items() if not k.startswith(("MOVEMAILBOX_", "MM_", "NEXT_PUBLIC_"))}
     # Ignore proxy settings: the only HTTP target is this newly started process.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    passwords = [secrets.token_hex(24), secrets.token_hex(24)]
     process = None
     base = ""
 
@@ -175,17 +197,19 @@ def smoke(binary_data, tag, directory):
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         base = f"http://127.0.0.1:{port}"
-        process = subprocess.Popen([str(executable), "--demo", "--open=false", f"--addr=127.0.0.1:{port}",
+        process = subprocess.Popen([str(executable), "--open=false", f"--addr=127.0.0.1:{port}",
                                     "--database=" + str(database)], cwd=directory, env=environment,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        deadline = time.monotonic() + 20
+        # The first start of the Windows engine unpacks itself.
+        deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 raise RuntimeError("packaged process exited during startup")
             try:
                 raw, _ = request("/api/health")
                 health = json.loads(raw)
-                if health["product"] != "movemailbox" or health["version"] != tag[1:] or health["engine"] != "demo":
+                if (health["product"], health["version"], health["engine"], health["available"]) != \
+                        ("movemailbox", tag[1:], "imapsync", True):
                     raise RuntimeError("packaged process identity mismatch")
                 return
             except (urllib.error.URLError, ConnectionError, TimeoutError):
@@ -210,37 +234,59 @@ def smoke(binary_data, tag, directory):
         request("/release-smoke-missing-page", expected=404)
         raw, _ = request("/api/session")
         if json.loads(raw)["mode"] != "local":
-            raise RuntimeError("native demo must not require guest registration")
-        endpoint = {"host": "source.example.test", "port": 993, "security": "tls",
-                    "username": "fixture@example.test", "password": passwords[0]}
-        payload = {"source": endpoint,
-                   "destination": endpoint | {"host": "destination.example.test", "password": passwords[1]},
-                   "options": {"syncFlags": True, "preserveDates": True, "folders": ["INBOX"]}}
-        raw, _ = request("/api/jobs", payload, 202)
-        job_id = json.loads(raw)["id"]
-        deadline = time.monotonic() + 15
-        while time.monotonic() < deadline:
-            raw, _ = request("/api/jobs/" + job_id)
-            job = json.loads(raw)
-            if job["status"] in ("completed", "failed", "cancelled"):
-                break
-            time.sleep(0.1)
-        else:
-            raise RuntimeError("packaged demo migration timeout")
-        if job["status"] != "completed" or job["transferred"] != 184 or job["progress"] != 100:
-            raise RuntimeError("packaged demo result mismatch")
+            raise RuntimeError("the local program must not require guest registration")
         stop()
-        start()
-        raw, _ = request("/api/jobs/" + job_id)
-        if json.loads(raw)["status"] != "completed":
-            raise RuntimeError("packaged history lost after restart")
+        # The page people get must not be able to pretend: no simulation inside.
+        refused = subprocess.run([str(executable), "--demo", "--open=false"], cwd=directory, env=environment,
+                                 capture_output=True, timeout=30)
+        if refused.returncode == 0 or b"-demo" not in refused.stderr:
+            raise RuntimeError("the packaged program accepts a simulation")
     finally:
         stop()
-    for path in directory.rglob("*"):
-        if path.is_file() and path != executable:
-            content = path.read_bytes()
-            if any(password.encode() in content for password in passwords):
-                raise RuntimeError("synthetic password persisted in local history/logs")
+
+
+def desktop_start(executable):
+    """Start like a double click, wait for the page and close it from there."""
+    base = "http://127.0.0.1:8080"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    if os.name == "nt":
+        os.startfile(executable)
+    elif platform.system() == "Darwin":
+        subprocess.run(["open", str(executable.parents[2])], check=True)
+    else:
+        subprocess.Popen([str(executable)], cwd="/", start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.monotonic() + 90
+    while True:
+        try:
+            with opener.open(base + "/api/health", timeout=3) as response:
+                health = json.load(response)
+            break
+        except OSError:
+            if time.monotonic() > deadline:
+                raise RuntimeError("the program did not start from the desktop")
+            time.sleep(0.2)
+    if (health["engine"], health["available"], health["canQuit"]) != ("imapsync", True, True):
+        raise RuntimeError("the program started from the desktop is not ready")
+    request = urllib.request.Request(base + "/api/quit", b"{}", {"Content-Type": "application/json"})
+    with opener.open(request, timeout=10) as response:
+        if response.status != 202:
+            raise RuntimeError("the program refused to quit")
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            opener.open(base + "/api/health", timeout=3).close()
+        except OSError:
+            return
+        if time.monotonic() > deadline:
+            raise RuntimeError("the program did not quit")
+        time.sleep(0.2)
+
+
+def host_target():
+    system = {"Windows": "windows", "Darwin": "darwin", "Linux": "linux"}.get(platform.system())
+    machine = {"amd64": "amd64", "x86_64": "amd64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine().lower())
+    return f"{system}/{machine}"
 
 
 def main():
@@ -248,22 +294,31 @@ def main():
     parser.add_argument("--dist", required=True, type=Path)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--commit", required=True)
-    parser.add_argument("--target", choices=("windows/amd64", "linux/amd64"), required=True)
+    parser.add_argument("--unpack", required=True, type=Path, help="new directory that receives this system's package")
+    parser.add_argument("--desktop", action="store_true", help="also start it like a double click (disposable machine)")
     args = parser.parse_args()
-    host = "windows/amd64" if os.name == "nt" else "linux/amd64"
-    if args.target != host or platform.machine().lower() not in ("amd64", "x86_64"):
-        parser.error("selected executable does not match the native test runner")
+    host = host_target()
+    if host not in TARGETS:
+        parser.error("no release package for this system")
     verify_checksums(args.dist, args.tag)
-    binary = None
     for target in TARGETS:
         path = args.dist / (package_name(args.tag, target) + (".zip" if target.startswith("windows/") else ".tar.gz"))
-        data = validate_package(path, args.tag, args.commit, target)
-        if target == args.target:
-            binary = data
+        files = validate_package(path, args.tag, args.commit, target)
+        if target == host:
+            args.unpack.mkdir(parents=True)
+            unpack(files, args.unpack.resolve())
+    executable = args.unpack.resolve() / layout(host)[0]
+    if platform.system() == "Darwin":
+        subprocess.run(["codesign", "--verify", "--strict", str(executable.parents[2])], check=True)
     with tempfile.TemporaryDirectory(prefix="movemailbox-release-") as temporary:
-        smoke(binary, args.tag, Path(temporary))
-    print(f"PASS: five archives/checksums/build identities; {args.target} native launch, embedded RU/EN/UK "
-          "pages/assets/CSP, demo job, persisted restart, no plaintext synthetic passwords. No IMAP contacted.")
+        smoke(executable, args.tag, Path(temporary))
+    if args.desktop:
+        desktop_start(executable)
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write(f"program={executable}\n")
+    print(f"PASS: five archives/checksums/build identities; {host} starts with its own engine, serves RU/EN/UK "
+          f"pages, refuses a simulation{', starts and quits from the desktop' if args.desktop else ''}. No IMAP contacted.")
 
 
 if __name__ == "__main__":

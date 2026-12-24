@@ -147,7 +147,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8180)
     parser.add_argument("--image", default=IMAGE)
     parser.add_argument("--max-mailbox-bytes", type=int, default=5000000000)
-    parser.add_argument("--demo", action="store_true", help="simulate mail; never contact IMAP")
+    parser.add_argument("--demo", action="store_true", help="simulate mail; needs an image built with GO_TAGS=simulation")
     args = parser.parse_args()
     if not args.name.startswith("movemailbox-") or not all(c.isascii() and (c.isalnum() or c == "-") for c in args.name):
         parser.error("name must start with movemailbox- and contain ASCII letters, numbers or hyphens")

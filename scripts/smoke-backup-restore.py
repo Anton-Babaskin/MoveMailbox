@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline SQLite backup/restore drill in fresh Docker volumes (Linux/WSL root).
 
-Demo by default. Opt-in live mode copies an authorized isolated test fixture.
+Simulated transfers by default: use an image built with GO_TAGS=simulation. Opt-in live mode copies an authorized isolated test fixture.
 Retains stopped labs and backup files; never overwrites an existing database.
 """
 import argparse
