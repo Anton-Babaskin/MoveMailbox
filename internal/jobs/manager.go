@@ -502,11 +502,7 @@ func (m *Manager) cancelJob(ownerID, id string, enforceOwner bool) error {
 		}
 	}
 	cancel := record.cancel
-	// A stop has no final native result yet. Retain the last observed partial
-	// copy counters instead of incorrectly reporting that nothing was copied.
-	partial := migrator.Result{Transferred: record.view.Transferred,
-		Skipped: record.view.Skipped, Bytes: record.view.Bytes}
-	m.finishLocked(record, StatusCancelled, partial, "Миграция отменена")
+	m.finishLocked(record, StatusCancelled, migrator.Result{}, "Миграция отменена")
 	m.mu.Unlock()
 	cancel()
 	if m.worker != nil {
@@ -753,6 +749,13 @@ func (m *Manager) finish(id string, status Status, result migrator.Result, error
 }
 
 func (m *Manager) finishLocked(record *record, status Status, result migrator.Result, errorMessage string) {
+	if status != StatusCompleted {
+		// An interrupted run may end without a result, or with an older one. Keep
+		// the observed partial copy instead of reporting that nothing was copied.
+		result.Transferred = max(result.Transferred, record.view.Transferred)
+		result.Skipped = max(result.Skipped, record.view.Skipped)
+		result.Bytes = max(result.Bytes, record.view.Bytes)
+	}
 	now := m.now()
 	record.view.Status = status
 	clearRequest(&record.request)
