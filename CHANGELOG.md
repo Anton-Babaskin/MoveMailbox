@@ -5,6 +5,11 @@ Preview tags are immutable and are not silently promoted to stable.
 
 ## Unreleased
 
+## v1.0.0
+
+- MoveMailbox has a license: free to use at home and at work, all other rights reserved.
+- The website offers direct downloads of the published archives instead of a form that
+  could not work there. It checks sizes and SHA-256 of all five files while building.
 - Archives for Windows, macOS and Linux include imapsync and start with a double click,
   without a console or anything to install. On macOS it is `MoveMailbox.app`. The page
   has a button that quits the program and asks first if a transfer is running.

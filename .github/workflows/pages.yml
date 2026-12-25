@@ -36,6 +36,8 @@ jobs:
       - name: Verify published archives, build static pages and add CSP
         run: npm run build:static
         working-directory: web
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - run: npm run check
         working-directory: web
         env:

@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto';
 import { archiveName, downloadUrl, platforms, repository } from '../data/platforms.mjs';
 
 // Do not put a token on public asset requests, including redirects to the CDN.
-export async function publishedRelease(request = fetch) {
+// The API call may use one: CI machines share an anonymous limit of GitHub.
+export async function publishedRelease(request = fetch, token = process.env.GITHUB_TOKEN) {
   const api = await request(`https://api.github.com/repos/${repository}/releases/latest`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
     signal: AbortSignal.timeout(20_000),
   });
   if (api.status === 404) throw new Error('No public stable MoveMailbox release. Publish the verified archives first.');

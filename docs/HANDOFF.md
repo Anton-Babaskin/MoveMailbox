@@ -14,8 +14,10 @@
   passed (243 URLs). Embedded export and check passed separately. npm audit
   reported a moderate semver advisory. Docker not run locally.
 - Live GitHub returned 404 for latest stable; no public archives verified yet.
-  Next: integrate the fix into #111, then rerun Pages after an approved stable
-  release and check the actual downloads before merging. No deployment here.
+- Order: merge #111 first, release second. The program embeds these pages, so a
+  release from older main would ship the old texts. Until the release exists the
+  Pages build of main fails on purpose and the published site stays as it was.
+  Then run Website Pages on main and check the actual downloads.
 
 ## Local release: safe launch (2026-12-23)
 

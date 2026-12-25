@@ -58,6 +58,16 @@ for (const [name, change, expected] of [
   });
 }
 
+test('send the token to the API only', async () => {
+  const f = fixture(), sent = [];
+  await publishedRelease((url, options) => {
+    sent.push([url, options.headers?.Authorization]);
+    return f.request(url);
+  }, 'secret');
+  assert.deepEqual(sent.filter(([, value]) => value), [[api, 'Bearer secret']]);
+  assert.equal(sent.length, 7);
+});
+
 test('no stable release is not a fallback to a prerelease', async () => {
   await assert.rejects(publishedRelease(() => new Response(null, { status: 404 })), /No public stable/);
 });
