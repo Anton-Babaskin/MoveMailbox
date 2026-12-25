@@ -38,18 +38,50 @@ if (missing.length) {
  * До проверки движка форма обязана быть закрыта — и без JavaScript тоже.
  * Смотрим готовый HTML: ошибка в разметке иначе не видна ни одному тесту.
  */
+const PUBLIC_SITE = process.env.NEXT_PUBLIC_STATIC_SITE === '1';
 const openForms = [];
 for (const page of ['index.html', 'en/index.html', 'uk/index.html']) {
   const html = await readFile(join(out, page), 'utf8');
   const tags = [...html.matchAll(/<(?:input|button)\b[^>]*>/g)].map((m) => m[0]);
   const guarded = tags.filter((t) => /type="password"|data-pw=|id="(?:start|stop|checkBoth|floadBtn)"/.test(t));
-  if (guarded.length !== 8) openForms.push(`${page}: найдено ${guarded.length} полей и кнопок вместо 8`);
+  /* На публичном сайте формы нет вовсе, в программе — ровно восемь элементов. */
+  const expected = PUBLIC_SITE ? 0 : 8;
+  if (guarded.length !== expected) openForms.push(`${page}: найдено ${guarded.length} полей и кнопок вместо ${expected}`);
   for (const tag of guarded) if (!/\sdisabled(?:=|\s|\/|>)/.test(tag)) openForms.push(`${page}: ${tag}`);
 }
 if (openForms.length) {
   console.error('форма переноса открыта до проверки движка:');
   for (const m of openForms) console.error('  ' + m);
   process.exit(1);
+}
+
+/**
+ * Публичный сайт предлагает только выпущенные файлы: по одному на систему, все
+ * из одного выпуска и без пометки предварительной версии. Нет данных о выпуске
+ * (data/downloads.ts) — сайт не публикуется.
+ */
+if (PUBLIC_SITE) {
+  const files = ['windows-amd64.zip', 'darwin-arm64.tar.gz', 'darwin-amd64.tar.gz', 'linux-amd64.tar.gz', 'linux-arm64.tar.gz'];
+  const problems = [];
+  const tags = new Set();
+  for (const page of ['index.html', 'en/index.html', 'uk/index.html', 'download/index.html', 'en/download/index.html', 'uk/download/index.html']) {
+    const html = await readFile(join(out, page), 'utf8');
+    const links = [...html.matchAll(/href="(https:\/\/github\.com\/Anton-Babaskin\/MoveMailbox\/releases[^"]*)"/g)].map((m) => m[1]);
+    const found = [];
+    for (const link of links) {
+      const m = link.match(/\/releases\/download\/(v\d+\.\d+\.\d+)\/movemailbox-(\w+-\w+)-\1\.(zip|tar\.gz)$/);
+      if (!m) { problems.push(`${page}: ссылка не на выпущенный файл: ${link}`); continue; }
+      tags.add(m[1]);
+      found.push(`${m[2]}.${m[3]}`);
+    }
+    if ([...found].sort().join() !== [...files].sort().join()) problems.push(`${page}: файлы для скачивания: ${found.join(', ') || 'нет'}`);
+  }
+  if (tags.size > 1) problems.push(`ссылки на разные выпуски: ${[...tags].join(', ')}`);
+  if (problems.length) {
+    console.error('страница скачивания не готова к публикации:');
+    for (const m of problems) console.error('  ' + m);
+    process.exit(1);
+  }
 }
 
 /**

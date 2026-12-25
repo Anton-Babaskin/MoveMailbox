@@ -1,3 +1,4 @@
+import { Downloads } from '@/components/sections/downloads';
 import { WorkspaceInit } from '@/components/section-init';
 import { workspace } from '@/content/sections/workspace';
 import { workspaceRuntime } from '@/content/sections/workspace-runtime';
@@ -5,8 +6,8 @@ import { href, type Lang } from '@/i18n/config';
 import { presetOrder, providers } from '@/data/providers';
 
 /**
- * На GitHub Pages бекенда нет: собирать пароли формой, которой некуда
- * их отправить, нечестно и опасно. Флаг выставляется в сборке Pages.
+ * На публичном сайте сервера переноса нет, поэтому формы с паролями там тоже
+ * нет: вместо неё стоит скачивание программы. Сама программа показывает форму.
  */
 const STATIC_SITE = process.env.NEXT_PUBLIC_STATIC_SITE === '1';
 
@@ -30,6 +31,10 @@ function PresetSelect({ label, auto, manual }: { label: string; auto: string; ma
 /* Пароли и кнопки закрыты уже в разметке: открывает их только код, когда
    программа подтвердила известный режим и готовый движок (lib/workspace.ts). */
 export function Workspace({ lang }: { lang: Lang }) {
+  return STATIC_SITE ? <Downloads lang={lang} /> : <TransferForm lang={lang} />;
+}
+
+function TransferForm({ lang }: { lang: Lang }) {
   const t = workspace[lang];
   // Подписи кнопок, которые код меняет по ходу работы, живут в runtime-словаре:
   // здесь берём из него же исходное состояние, чтобы серверная разметка и
@@ -43,7 +48,7 @@ export function Workspace({ lang }: { lang: Lang }) {
           всегда, даже в статической сборке: без этого не работают ни схема
           соединения, ни расширенные настройки, ни дерево папок. Гаснут там
           только сетевые вызовы. */}
-      <WorkspaceInit lang={lang} strings={rt} online={!STATIC_SITE} />
+      <WorkspaceInit lang={lang} strings={rt} online />
       <section className="wide-shell" id="workspace" style={{ paddingTop: '0' }}>
 
         {/* Заголовок есть в разметке, но не на экране.
@@ -54,20 +59,6 @@ export function Workspace({ lang }: { lang: Lang }) {
             без рамки вокруг рамки. Структуре h2 всё ещё нужен. */}
         <div className="ws">
           <h2 className="h-struct">{t.title}</h2>
-
-          {/* Предупреждение стоит до полей, а не после них. Ниже формы его
-              читали уже после того, как ввели адрес сервера и логин — то есть
-              ровно тогда, когда оно бесполезно. */}
-          {STATIC_SITE && (
-            <p className="ws-preview" role="status">
-              <svg aria-hidden="true"><use href="#al" /></svg>
-              <span>
-                {t.previewNoticeA}
-                <a href={href(lang, '/download')}>{t.previewNoticeLink}</a>
-                {t.previewNoticeB}
-              </span>
-            </p>
-          )}
 
           {/* Готовность программы: настоящий перенос или «движок не готов».
               Стоит до полей по той же причине, что и предупреждение выше.
@@ -92,7 +83,7 @@ export function Workspace({ lang }: { lang: Lang }) {
               <label className="f"><span>{t.loginLabel}</span>
                 <input placeholder={t.loginPlaceholder} spellCheck="false" autoCapitalize="none" /></label>
               <label className="f"><span>{t.passwordLabel}</span>
-                <span className="pw"><input type="password" placeholder={STATIC_SITE ? t.staticPasswordPlaceholder : t.passwordPlaceholder} disabled autoComplete="off" />
+                <span className="pw"><input type="password" placeholder={t.passwordPlaceholder} disabled autoComplete="off" />
                   <button type="button" data-pw aria-label={t.showPassword} disabled>
                     <svg aria-hidden="true"><use href="#ey" /></svg><b data-pw-label>{t.pwShow}</b>
                   </button></span></label>
@@ -134,7 +125,7 @@ export function Workspace({ lang }: { lang: Lang }) {
               <label className="f"><span>{t.loginLabel}</span>
                 <input placeholder={t.loginPlaceholder} spellCheck="false" autoCapitalize="none" /></label>
               <label className="f"><span>{t.passwordLabel}</span>
-                <span className="pw"><input type="password" placeholder={STATIC_SITE ? t.staticPasswordPlaceholder : t.passwordPlaceholder} disabled autoComplete="off" />
+                <span className="pw"><input type="password" placeholder={t.passwordPlaceholder} disabled autoComplete="off" />
                   <button type="button" data-pw aria-label={t.showPassword} disabled>
                     <svg aria-hidden="true"><use href="#ey" /></svg><b data-pw-label>{t.pwShow}</b>
                   </button></span></label>

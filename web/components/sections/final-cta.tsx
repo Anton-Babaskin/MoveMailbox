@@ -1,6 +1,5 @@
 import { finalCta } from '@/content/sections/final-cta';
 import { href, type Lang } from '@/i18n/config';
-import { RELEASE_URL } from '@/lib/release';
 
 export function FinalCta({ lang }: { lang: Lang }) {
   const t = finalCta[lang];
@@ -11,8 +10,7 @@ export function FinalCta({ lang }: { lang: Lang }) {
         <h2>{t.h2a}<span className="ital">{t.h2b}</span></h2>
         <p className="lede" style={{ textAlign: 'center' }}>{t.lede}</p>
         <div className="btns">
-          <a className="btn btn-p" href={href(lang, '/')}>{t.start}<svg aria-hidden="true" style={{ width: '16px', height: '16px' }}><use href="#ar" /></svg></a>
-          <a className="btn btn-g" href={RELEASE_URL} target="_blank" rel="noreferrer"><svg aria-hidden="true" style={{ width: '16px', height: '16px' }}><use href="#dl" /></svg>{t.download}</a>
+          <a className="btn btn-p" href={`${href(lang, '/download')}#workspace`}><svg aria-hidden="true" style={{ width: '16px', height: '16px' }}><use href="#dl" /></svg>{t.download}</a>
         </div>
         <small>{t.small}</small>
       </section>

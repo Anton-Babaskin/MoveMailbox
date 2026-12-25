@@ -1,7 +1,7 @@
 /** Копия подвала сайта. Один файл — три языка рядом. */
 export const siteFooter = {
   ru: {
-    tagline: 'Настольный клиент и Docker — уже сейчас, без облачного лимита. Онлайн до 5 ГБ бесплатно — на запуске.',
+    tagline: 'Бесплатная программа для переноса почты между IMAP-серверами. Для Windows, macOS, Linux и Docker.',
     privacy: 'Конфиденциальность',
     terms: 'Условия',
     security: 'Безопасность',
@@ -10,7 +10,7 @@ export const siteFooter = {
     credit: 'на базе imapsync (NLPL)',
   },
   en: {
-    tagline: 'Desktop client and Docker are available today, with no cloud limit. Up to 5 GB free online at launch.',
+    tagline: 'A free program that moves mail between IMAP servers. For Windows, macOS, Linux and Docker.',
     privacy: 'Privacy',
     terms: 'Terms',
     security: 'Security',
@@ -19,7 +19,7 @@ export const siteFooter = {
     credit: 'built on imapsync (NLPL)',
   },
   uk: {
-    tagline: 'Настільний клієнт і Docker — уже зараз, без хмарного ліміту. Онлайн до 5 ГБ безкоштовно — на запуску.',
+    tagline: 'Безкоштовна програма для перенесення пошти між IMAP-серверами. Для Windows, macOS, Linux і Docker.',
     privacy: 'Конфіденційність',
     terms: 'Умови',
     security: 'Безпека',

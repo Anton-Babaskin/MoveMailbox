@@ -32,6 +32,11 @@ seven days **without publishing a tag/release**. Push an approved tag to publish
 the same gates. Do not overwrite an existing tag or publish failed/unverified artifacts.
 `scripts/build-release.sh` intentionally refuses an existing `dist` directory.
 
+After a stable release run the **Website Pages** workflow on `main`: the site takes the
+new files only when it is built again. It downloads all five, compares sizes and
+SHA-256, and stops without publishing if anything differs. Then open the download page
+and check one link by hand.
+
 ## What these checks do not prove
 
 - The archives are unsigned. CI does not see the warnings of SmartScreen and Gatekeeper:

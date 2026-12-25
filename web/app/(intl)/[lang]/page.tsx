@@ -9,6 +9,7 @@ import { Quickstart } from '@/components/sections/quickstart';
 import { PopularRoutes } from '@/components/sections/popular-routes';
 import { Modes } from '@/components/sections/modes';
 import { FaqShort } from '@/components/sections/faq-short';
+import { Support } from '@/components/sections/support';
 import { FinalCta } from '@/components/sections/final-cta';
 import { pages } from '@/content/pages';
 import { buildMetadata } from '@/lib/seo';
@@ -58,6 +59,7 @@ export default async function Page({
       <Brief lang={l} />
       <Modes lang={l} />
       <FaqShort lang={l} />
+      <Support lang={l} />
       <FinalCta lang={l} />
     </main>
   );
